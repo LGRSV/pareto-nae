@@ -111,6 +111,12 @@ def sequencias(g):
     marca("polo", a); marca("polo", b); marca("causa", x); marca("polo", b)
     for v in ("80", "todos", "20"): g.click(f'#seg [value="{v}"]'); ve({"polo": [a], "causa": [x]}, v) if v == "80" else igual(g.evaluate("t.le(false)"), c.tela({"polo": [a], "causa": [x]}, v, linhas=False), "zerado")
     g.click("#limpar"); ve({}, "20"); diz(f"filtro sem nenhum NAE ({a} e {x}) e volta")
+    # PIC opcional: desmarcar tira o botão, o filtro e o PIC do quadro, limpa o filtro PIC e fica gravado no navegador
+    g.evaluate("t.cor('pic')"); marca("pic", "Influência"); g.uncheck("#mostraPic"); g.evaluate("t.quadro()")
+    assert not g.locator('#cor [value="pic"]').is_visible() and not g.locator("#f-pic").is_visible() and g.locator('#cor [value="classe"]').get_attribute("aria-pressed") == "true"; ve({}, "20", onde="sem PIC")
+    g.locator("#lista tbody tr").nth(0).click(); assert g.locator("#det .cl").count() == 1; g.keyboard.press("Escape")
+    g.reload(); g.wait_for_selector("#aviso", state="hidden", timeout=60000); g.evaluate(JS); assert not g.is_checked("#mostraPic") and not g.locator("#f-pic").is_visible(), "não lembrou"
+    g.check("#mostraPic"); assert g.locator('#cor [value="pic"]').is_visible() and g.locator("#f-pic").is_visible(); ve({}, "80", onde="PIC de volta"); diz("PIC opcional: some, fica gravado e volta")
 
 def tempo(g, parte):
     """Linha do tempo: anos, Tudo, teclado, arrastar, clicar, passar o mouse, preventivas e tocar."""
