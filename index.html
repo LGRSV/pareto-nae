@@ -49,7 +49,8 @@ main{position:relative;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1f
 #cheia{grid-area:1/1;justify-self:end;align-self:start;z-index:1;margin:10px 54px 0 0;min-height:40px;padding:0 14px;background:#0f1316f2;border:1px solid var(--li);border-radius:10px;font-weight:600}
 #tempo{grid-area:2/1;display:grid;gap:6px;padding:8px 14px 4px;background:#0f1316;border-top:1px solid var(--li)}
 #t-linha{display:flex;align-items:center;gap:8px 14px}#periodo{white-space:nowrap;font-size:16px}#t-texto{flex:1;color:var(--ap);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-#toca{min-height:36px;min-width:74px;padding:0 14px;border:0;border-radius:8px;background:var(--a);color:#0b0e10;font-weight:600}#anos button{min-height:36px;padding:0 9px;font-size:14px}#t-prev{display:flex;align-items:center;gap:7px;white-space:nowrap;cursor:pointer}#t-prev input{accent-color:var(--a);width:18px;height:18px;margin:0}
+#toca{min-height:36px;min-width:74px;padding:0 14px;border:0;border-radius:8px;background:var(--a);color:#0b0e10;font-weight:600}#anos button{min-height:36px;padding:0 9px;font-size:14px}#t-prev,#t-pic{display:flex;align-items:center;gap:7px;white-space:nowrap;cursor:pointer}#t-prev input,#t-pic input{accent-color:var(--a);width:18px;height:18px;margin:0}
+body.sem-pic #cor [value=pic],body.sem-pic .f:has(#f-pic){display:none}body.sem-pic #filtros{grid-template-columns:repeat(7,minmax(0,1fr)) auto}
 #meses{display:block;width:100%;height:74px;cursor:crosshair;touch-action:pan-y;user-select:none}#meses text{fill:var(--ap);font-size:13px;font-variant-numeric:tabular-nums}#meses .on{fill:var(--ink);font-weight:600}#meses .tot{fill:var(--ink);font-size:15px;font-weight:600}
 main:not(.grafico) #calor,main:not(.segundo) #segundo,main:not(.mapa) #palco,main.grafico #base,main.segundo #ctl{display:none}
 main.grafico{grid-template:auto auto/minmax(0,1fr);align-content:start;overflow:auto}main.grafico #calor{overflow:visible}main.grafico #ctl{position:static;grid-area:1/1;justify-self:start;margin:8px 14px 0;max-width:calc(100% - 200px)}main.grafico #cheia,main.segundo #cheia{margin-right:14px}main.grafico #tempo{border:0;background:none;grid-template-rows:auto minmax(190px,40vh) auto}main.grafico #meses{height:100%}
@@ -100,12 +101,12 @@ tr[data-i]{cursor:pointer}tr[data-i]:hover{background:#ffffff0d}tr.sel{backgroun
 </header>
 <main class="mapa"><div id="palco"><div id="mapa"></div><div id="aviso">Carregando o mapa…</div><section id="det" hidden></section></div><section id="segundo" aria-label="Segundo Pareto, por trecho"></section>
  <div id="ctl"><div id="leg"></div><div class="seg" id="cor" role="group" aria-label="Cor da rede"><button value="classe">T1, T2 e T3</button><button value="pareto">Pareto</button><button value="pic">PIC</button></div><div class="seg" id="base" role="group" aria-label="Fundo do mapa"><button value="sat">Satélite</button><button value="rua">Ruas</button><button value="nada">Sem mapa</button></div></div><button id="cheia">Tela cheia</button>
- <section id="tempo" aria-label="Linha do tempo"><div id="t-linha"><button id="toca">Tocar</button><b id="periodo"></b><span id="t-texto"></span><div class="seg" id="anos" role="group" aria-label="Ano"></div><label id="t-prev"><input type="checkbox" id="prev">Preventivas</label></div>
+ <section id="tempo" aria-label="Linha do tempo"><div id="t-linha"><button id="toca">Tocar</button><b id="periodo"></b><span id="t-texto"></span><div class="seg" id="anos" role="group" aria-label="Ano"></div><label id="t-prev"><input type="checkbox" id="prev">Preventivas</label><label id="t-pic"><input type="checkbox" id="mostraPic" checked>PIC</label></div>
   <svg id="meses" tabindex="0" role="img" aria-label="NAE por mês, de 2020 a 2026. Arraste para escolher o período; as setas andam um mês e, com Shift, mudam o fim."></svg><div id="calor"></div></section></main>
 <aside><div id="topo"><svg id="curva" role="img" aria-label="Curva de Pareto: NAE acumulado por alimentador"></svg><input type="search" id="busca" placeholder="Buscar alimentador, SE ou município" aria-label="Buscar alimentador, SE ou município"></div>
  <div id="lista"><table><thead><tr><th>Nº</th><th>Alimentador</th><th>2020 a 2026</th><th>NAE</th><th>% do NAE</th><th>% acum.</th></tr></thead><tbody></tbody></table></div></aside>
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
-<script src="excel.js?v=98f8966b"></script>
-<script src="motor.js?v=98f8966b"></script>
-<script src="pagina.js?v=98f8966b"></script>
+<script src="excel.js?v=db6f48c6"></script>
+<script src="motor.js?v=db6f48c6"></script>
+<script src="pagina.js?v=db6f48c6"></script>
 </body></html>

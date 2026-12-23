@@ -7,7 +7,8 @@ const NOMES = { regional: 'Regional', polo: 'Polo', classe: 'Classe', pic: 'PIC'
 const CLASSE = { T1: '#3b82f6', T2: '#22c55e', T3: '#facc15' }, CIRC = { P: '#b794ff', I: '#2dd4ee', C: '#ff7a90', X: '#94a3b8' }, COR = { a: '#f08a5d', b: '#facc15', c: '#c3ccd2', z: '#8b959c' };
 const CIDADES = [['Palmas', -48.33, -10.18], ['Araguaína', -48.21, -7.19], ['Gurupi', -49.07, -11.73], ['Porto Nacional', -48.41, -10.70], ['Paraíso', -48.88, -10.17], ['Guaraí', -48.51, -8.83], ['Dianópolis', -46.82, -11.62], ['Augustinópolis', -47.89, -5.47]];
 const M = 84, ANOS = M / 12;      // meses de jan/2020 a dez/2026
-const est = { vis: '80', n: 10, cor: 'classe', base: 'sat', tela: 'mapa', sel: null, busca: '', de: M - 12, ate: M - 1, prev: false, vis2: '80', mais: [150, 150] }, F = {};
+let picSalvo = true; try { picSalvo = localStorage.getItem('pareto-nae-pic') !== '0'; } catch (e) {}      // PIC é opcional: quem desmarca não vê mais, neste navegador
+const est = { pic: picSalvo, vis: '80', n: 10, cor: 'classe', base: 'sat', tela: 'mapa', sel: null, busca: '', de: M - 12, ate: M - 1, prev: false, vis2: '80', mais: [150, 150] }, F = {};
 let als, base, valores, geo, tracos, caixas, trechos, mapa, pronto = false, quadro = 0, refaz = false, area = '', pendente = null;
 let cub, anual;       // dos filtros: NAE por alimentador e mês, e por alimentador e ano
 let p, T, porAl;      // do período: o Pareto, os totais e cada alimentador
@@ -70,7 +71,7 @@ function detalhe() {
   const partes = cs => barra(x, cs) + `<div class="cl">${Object.keys(cs).filter(c => c !== 'X' || x.X).map(c => `<span style="color:${cs[c]}">${c === 'X' ? '?' : c} <b>${N0(x[c])}</b></span>`).join('')}</div>`;
   d.innerHTML = `<button id="fecha" aria-label="Fechar">×</button><h2>${esc(x.al)}</h2><p>${esc(a.se)}, ${esc(a.municipio)}<br>Regional ${esc(a.regional)}, polo ${esc(a.polo)}</p>
    <dl><dt>Posição em ${nomePeriodo(valores, est.de, est.ate)}</dt><dd>${x.pos}º de ${p.N}</dd><dt>NAE</dt><dd>${N0(x.nae)}</dd><dt>% do NAE</dt><dd>${pct(x.nae, p.T)}</dd><dt>% acumulado</dt><dd>${pct(x.ac, p.T)}</dd><dt>DEC (h)</dt><dd>${semDec ? '–' : dec(x.dec)}</dd><dt>FEC</dt><dd>${semDec ? '–' : dec(x.fec)}</dd></dl>
-   ${partes(CLASSE)}${partes(CIRC)}
+   ${partes(CLASSE)}${est.pic ? partes(CIRC) : ''}
    ${x.nae ? `<h3>Maiores ${visaoPic ? 'subcausas' : 'causas'}</h3>` : ''}<div class="cau">${Object.entries(ca).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `<span>${visaoPic ? `<i style="background:${CIRC[k[0]]}"></i>${esc(k.slice(1))}` : esc(k)}</span><span class="n">${N0(n)}</span>`).join('')}</div>`;
 }
 
@@ -353,6 +354,8 @@ async function inicia() {
   $('#anos').innerHTML = Array.from({ length: ANOS }, (_, a) => `<button value="${a}">${ano(a)}</button>`).join('') + '<button value="tudo">Tudo</button>';
   const poeAno = v => { para(); est.de = v === 'tudo' ? 0 : v * 12; est.ate = v === 'tudo' ? M - 1 : est.de + 11; recorta(); };
   $('#anos').onclick = e => { const b = e.target.closest('button'); if (b) poeAno(b.value); };
+  const poePic = sim => { est.pic = sim; document.body.classList.toggle('sem-pic', !sim); $('#mostraPic').checked = sim; try { localStorage.setItem('pareto-nae-pic', sim ? '1' : '0'); } catch (e) {} if (!sim && est.cor === 'pic') est.cor = 'classe'; if (!sim && $('.pop')?.dataset.c === 'pic') fechaPop(); if (!sim && F.pic.size) { F.pic.clear(); filtra(); } else mostra(); };
+  $('#mostraPic').onchange = e => poePic(e.target.checked); document.body.classList.toggle('sem-pic', !est.pic); $('#mostraPic').checked = est.pic;
   $('#toca').onclick = toca; $('#prev').onchange = e => { est.prev = e.target.checked; filtra(); };
   const t = $('#meses'); t.onpointerdown = pega; t.onpointermove = puxa; t.onpointerup = larga; t.onpointercancel = () => { arrasta = null; }; t.onpointerleave = () => { if (!arrasta) { sobre = null; textoTempo(); } };
   t.onkeydown = e => {      // setas andam um mês; com Shift, mudam só o fim do período; Home e End vão ao começo e ao fim
