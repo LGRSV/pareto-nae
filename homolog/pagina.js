@@ -41,12 +41,12 @@ function lista() {
     `<tr><td colspan="5" class="vazio">${b ? 'Nenhum alimentador encontrado.' : 'Nenhum NAE com esses filtros.'}</td></tr>`;
 }
 function curva() {
-  const s = $('#curva'), w = s.clientWidth, h = 130, b = 106, t = 18, n = p.N, m = p.r[0]?.nae || 1, X = j => j * w / n, Y = v => b - (b - t) * v;
+  const s = $('#curva'), w = s.clientWidth, h = 130, b = 106, t = 25, n = p.N, m = p.r[0]?.nae || 1, X = j => j * w / n, Y = v => b - (b - t) * v;
   if (!n || !w) { s.innerHTML = ''; return; }
   const marca = (k, cor) => { const x = X(k), fim = x > w - 70; return `<line x1="${x}" x2="${x}" y1="${t - 4}" y2="${b}" stroke="${cor}" stroke-dasharray="3 3"/><text x="${fim ? x - 5 : x + 5}" y="${h - 6}" text-anchor="${fim ? 'end' : 'start'}">${k} AL</text>`; };
   s.innerHTML = p.r.map((x, j) => { const y = Y(x.nae / m); return `<rect x="${X(j).toFixed(2)}" y="${y.toFixed(1)}" width="${Math.max(w / n - .2, .6).toFixed(2)}" height="${(b - y).toFixed(1)}" fill="${COR[grupo(x)]}" opacity="${j < q ? 1 : .3}"/>`; }).join('') +
     `<path fill="none" stroke="#eef1f2" stroke-width="2" d="M0 ${b}${p.r.map((x, j) => `L${X(j + 1).toFixed(1)} ${Y(p.T ? x.ac / p.T : 0).toFixed(1)}`).join('')}"/><text x="${w}" y="12" text-anchor="end">NAE acumulado</text>` +
-    marca(p.k, COR.a) + (p.b && Math.abs(X(p.b) - X(p.k)) > 60 ? marca(p.b, COR.b) : '') + (q ? `<circle cx="${X(q).toFixed(1)}" cy="${Y(p.T ? L.nae / p.T : 0).toFixed(1)}" r="5" fill="#fff" stroke="${COR.a}" stroke-width="3"/>` : '');
+    marca(p.k, COR.a) + (p.b && Math.abs(X(p.b) - X(p.k)) > 60 ? marca(p.b, COR.b) : '') + (q ? `<circle cx="${Math.min(w - 7, X(q)).toFixed(1)}" cy="${Y(p.T ? L.nae / p.T : 0).toFixed(1)}" r="5" fill="#fff" stroke="${COR.a}" stroke-width="3"/>` : '');
 }
 function detalhe() {
   const d = $('#det'), x = porAl.get(est.sel); d.hidden = !x; if (!x) return;
@@ -89,8 +89,8 @@ const aceso = [], bolas = [];
 function pinta() {
   for (const k of ['cor', 'base']) for (const b of $('#' + k).children) b.setAttribute('aria-pressed', b.value === est[k]);
   const g = { a: 0, b: 0, c: 0, z: 0 }; for (const x of p.r.slice(0, q)) g[grupo(x)]++;
-  $('#leg').innerHTML = (est.cor === 'classe' ? Object.entries(CLASSE).map(([c, k]) => [k, c]) : [[COR.a, 'Nos 20% com mais NAE', g.a], [COR.b, 'Até 80% do NAE', g.b], [COR.c, 'Demais', g.c]]).concat([[COR.z, 'Sem NAE', g.z], [COR.z, 'Fora da lista', als.length - q]])
-    .filter(l => l[2] !== 0).map(([k, t, n]) => `<span><i style="background:${k}"></i>${t}${n ? ` <b>${N0(n)} AL</b>` : ''}</span>`).join('');
+  $('#leg').innerHTML = (est.cor === 'classe' ? Object.entries(CLASSE).map(([c, k]) => [k, c]) : [[COR.a, 'Nos 20%', g.a], [COR.b, 'Até 80%', g.b], [COR.c, 'Demais', g.c]]).concat([[COR.z, 'Sem NAE', g.z], [COR.z, 'Fora da lista', als.length - q]])
+    .filter(l => l[2] !== 0).map(([k, t, n]) => `<span><i style="background:${k}"></i>${t}${n ? ` <b>${N0(n)}</b>` : ''}</span>`).join('');
   if (!pronto) return;
   // aceso = alimentador na lista e com NAE naquela classe; muda só a cor do trecho, sem refazer o mapa
   const brilho = i => est.sel === null || est.sel === i ? 1 : .35, maior = x => ['T1', 'T2', 'T3'].sort((a, b) => x[b] - x[a])[0];
@@ -108,11 +108,12 @@ function pinta() {
   for (const b of ['sat', 'rua']) mapa.setLayoutProperty(b, 'visibility', est.base === b ? 'visible' : 'none');
   mapa.setLayoutProperty('uf-f', 'visibility', est.base === 'nada' ? 'visible' : 'none');
 }
+const margem = () => innerWidth > 820 ? { left: est.sel === null ? 24 : 350, right: 40, top: 24, bottom: 70 } : 30;
 function enquadra(ids) {
   if (!pronto || !ids.length) return;
-  const b = ids.map(i => caixas[i]), largo = innerWidth > 820;
+  const b = ids.map(i => caixas[i]);
   mapa.fitBounds([[Math.min(...b.map(b => b[0])), Math.min(...b.map(b => b[1]))], [Math.max(...b.map(b => b[2])), Math.max(...b.map(b => b[3]))]],
-    { padding: largo ? { left: est.sel === null ? 24 : 350, right: 40, top: 24, bottom: 70 } : 30, maxZoom: 13, duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 800 });
+    { padding: margem(), maxZoom: 13, duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 800 });
 }
 function escolhe(i, voa) {
   est.sel = i; mostra(); if (i === null) return;
@@ -124,7 +125,7 @@ function escolhe(i, voa) {
 function montaMapa(contorno, ses) {
   const xs = contorno.map(c => c[0]), ys = contorno.map(c => c[1]);
   const arcgis = n => ({ type: 'raster', tileSize: 256, maxzoom: 19, tiles: [`https://server.arcgisonline.com/ArcGIS/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`] });
-  mapa = window.mapa = new maplibregl.Map({ container: 'mapa', bounds: [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], fitBoundsOptions: { padding: 24 }, attributionControl: false, dragRotate: false, pitchWithRotate: false, fadeDuration: 0, minZoom: 4, maxZoom: 18, maxTileCacheZoomLevels: 2,
+  mapa = window.mapa = new maplibregl.Map({ container: 'mapa', bounds: [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], fitBoundsOptions: { padding: margem() }, attributionControl: false, dragRotate: false, pitchWithRotate: false, fadeDuration: 0, minZoom: 4, maxZoom: 18, maxTileCacheZoomLevels: 2,
     style: { version: 8, sources: { sat: arcgis('World_Imagery'), rua: arcgis('World_Street_Map') },
       layers: [{ id: 'fundo', type: 'background', paint: { 'background-color': '#0b0e10' } }, { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-brightness-max': .7 } }, { id: 'rua', type: 'raster', source: 'rua', layout: { visibility: 'none' } }] } });
   mapa.touchZoomRotate.disableRotation(); mapa.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
@@ -146,12 +147,13 @@ function montaMapa(contorno, ses) {
       x.strokeText(t, 6, c.height / 2); x.fillText(t, 6, c.height / 2);
       if (!mapa.hasImage(t)) mapa.addImage(t, x.getImageData(0, 0, c.width, c.height), { pixelRatio: 2 });
     }
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 20; x.fillStyle = '#0b0e10'; x.fillRect(0, 0, 20, 20); x.fillStyle = '#fff'; x.fillRect(4, 4, 12, 12); mapa.addImage('subestação', x.getImageData(0, 0, 20, 20), { pixelRatio: 2 });
     [{ id: 'uf-f', type: 'fill', source: 'uf', layout: { visibility: 'none' }, paint: { 'fill-color': '#151b1f' } }, { id: 'uf-l', type: 'line', source: 'uf', paint: { 'line-color': '#fff', 'line-width': 1.4, 'line-opacity': .75 } },
       linha('fora', COR.z, esp([.9, 1.4, 2.6, 5], [.7, 1.2, 2.4, 5], [.5, 1, 2.2, 5]), { 'line-opacity': ['case', ['>', op, 0], 0, .45] }),
       linha('borda', '#0b0e10', esp([2.6, 4.7, 7.6, 13], [2, 4, 7, 12], [1.4, 2.6, 5, 10]), { 'line-opacity': op }), linha('al', ['to-color', ['feature-state', 'cor'], COR.z], esp(T1, T2, T3), { 'line-opacity': op }),
       linha('sel-borda', '#fff', esp(T1, T2, T3, 3), {}, 'um-sel'), linha('sel', corClasse, esp(T1, T2, T3, .6), {}, 'um-sel'), linha('hov', COR.a, esp(T1, T2, T3, 1.5), {}, 'um-hov'),
       { id: 'pt', type: 'circle', source: 'pt', filter: ['<', ['zoom'], ['get', 'z']], paint: { 'circle-radius': ['number', ['feature-state', 'r'], 0], 'circle-color': ['to-color', ['feature-state', 'cor'], COR.z], 'circle-opacity': op, 'circle-stroke-color': '#0b0e10', 'circle-stroke-width': 1.5, 'circle-stroke-opacity': op } },
-      { id: 'se', type: 'circle', source: 'se', minzoom: 7, paint: { 'circle-radius': 4, 'circle-color': '#fff', 'circle-stroke-color': '#0b0e10', 'circle-stroke-width': 2 } },
+      { id: 'se', type: 'symbol', source: 'se', minzoom: 7, layout: { 'icon-image': 'subestação', 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
       { id: 'cid', type: 'symbol', source: 'cid', maxzoom: 9, layout: { 'icon-image': ['get', 't'], 'icon-padding': 4, 'icon-anchor': 'bottom', 'icon-offset': [0, -9] } },
       { id: 'se-t', type: 'symbol', source: 'se', minzoom: 8, layout: { 'icon-image': ['get', 't'], 'icon-anchor': 'top', 'icon-offset': [0, 5] } }].forEach(l => mapa.addLayer(l));
     pronto = true; $('#aviso').hidden = true; pinta();

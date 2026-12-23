@@ -65,12 +65,12 @@ class Conta:
     def tela(s, f, vis, n=10, cor="classe", linhas=True):
         """Tudo o que a página deve mostrar para o cenário."""
         p = s.pareto(f); q = s.quantos(p, vis, n); L = s.soma(p["r"][:q]); T = s.soma(p["r"]); C = lambda nome, k, F: [nome, F(L[k]), f"{pct(L[k], T[k])} de {F(T[k])}"]
-        g = {k: sum(z["g"] == k for z in p["r"][:q]) for k in "abcz"}; al = lambda t, k: [f"{t} {num(k)} AL"] if k else []
+        g = {k: sum(z["g"] == k for z in p["r"][:q]) for k in "abcz"}; al = lambda t, k: [f"{t} {num(k)}"] if k else []
         return dict(cards=[["Alimentadores", num(q), f"{pct(q, p['N'])} de {num(p['N'])}"], C("NAE", "nae", num), C("T1", "T1", num), C("T2", "T2", num), C("T3", "T3", num), C("DEC (h)", "dec", dec), C("FEC", "fec", dec)],
             seg=[["20", pct(p["A"], p["T"]) + " do NAE", vis == "20" or vis == "n" and q == p["k"]], ["80", num(p["b"]) + " AL", vis == "80" or vis == "n" and q == p["b"]], ["todos", num(p["N"]) + " AL", vis == "todos" or vis == "n" and q == p["N"]]],
             faixa=[str(max(1, q)), str(max(1, p["N"])), str(q), "/ " + num(p["N"]), pct(L["nae"], T["nae"]), not p["T"]],
             filtros=[NOMES[c] + (": " + (f"{len(f[c])} marcados" if len(f[c]) > 1 else f[c][0]) if f.get(c) else "") for c in TODOS],
-            leg=(["T1", "T2", "T3"] if cor == "classe" else al("Nos 20% com mais NAE", g["a"]) + al("Até 80% do NAE", g["b"]) + al("Demais", g["c"])) + al("Sem NAE", g["z"]) + al("Fora da lista", len(s.A) - q),
+            leg=(["T1", "T2", "T3"] if cor == "classe" else al("Nos 20%", g["a"]) + al("Até 80%", g["b"]) + al("Demais", g["c"])) + al("Sem NAE", g["z"]) + al("Fora da lista", len(s.A) - q),
             **(dict(linhas=[[str(z["pos"]), z["al"], f"{s.A[z['i']]['se']}, {s.A[z['i']]['polo']}", num(z["nae"]), pct(z["nae"], p["T"]), pct(z["ac"], p["T"])] for z in p["r"][:q]] or [["Nenhum NAE com esses filtros."]]) if linhas else {}))
 
     def mapa(s, f, vis, n=10, cor="classe", sel=None):
@@ -81,7 +81,7 @@ class Conta:
             if not z or not (z[c] or not any(z[k] for k in s.tracos[i])): o.append([COR["z"], 0]); continue
             o.append([COR[z["g"]] if cor == "pareto" else CLASSE[c if z[c] else maior(z)], brilho(i)])
         m = p["r"][0]["nae"] if p["r"] else 0
-        return [o, [[COR["z"], 0, 0] if i not in por else [COR[por[i]["g"]] if cor == "pareto" else CLASSE[maior(por[i])], brilho(i), round(3.5 + 5.5 * (por[i]["nae"] / m) ** .5, 2)] for i in range(len(s.A))]]
+        return [o, [[COR["z"], 0, 0] if i not in por else [COR[por[i]["g"]] if cor == "pareto" else CLASSE[maior(por[i])], brilho(i), float(Decimal(3.5 + 5.5 * (por[i]["nae"] / m) ** .5).quantize(Decimal("0.01"), ROUND_HALF_UP))] for i in range(len(s.A))]]
 
     def sorteia(s, rnd, campos=None):
         """Um filtro que dá para montar na tela: cada campo escolhe entre as opções que ainda têm NAE."""

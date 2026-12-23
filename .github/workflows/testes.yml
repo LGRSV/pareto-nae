@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 12
     strategy:
       fail-fast: false
-      matrix: { parte: [opcoes1, opcoes2, opcoes3, faixa1, faixa2, combinados1, combinados2, sequencias, mapa, telas] }
+      matrix: { parte: [opcoes1, opcoes2, opcoes3, faixa1, faixa2, faixa3, faixa4, faixa5, faixa6, combinados1, combinados2, sequencias, mapa, mouse, telas] }
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q numpy pillow playwright && playwright install --with-deps --only-shell chromium > /dev/null

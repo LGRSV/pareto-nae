@@ -1,5 +1,5 @@
 """Usa a página como uma pessoa e confere cada número da tela com a conta em Python.
-Uso: python tela.py endereço parte     partes: opcoes1 opcoes2 opcoes3 faixa1 faixa2 combinados1 combinados2 sequencias mapa telas"""
+Uso: python tela.py endereço parte     partes: opcoes1 a 3, faixa1 a 6, combinados1 e 2, sequencias, mapa, mouse, telas"""
 import io, json, random, sys, time
 from pathlib import Path
 from PIL import Image
@@ -39,13 +39,13 @@ def opcoes(g, parte):
     F = [{k: [v]} for k in TODOS for v in (c.V[k] if k in CAMPOS else sorted({a[k] for a in c.A}))]; cenas(g, ([{}] + F)[parte::3], [("20", 0), ("80", 0), ("todos", 0), ("n", 10)])
 def faixa(g, parte):
     """A faixa de 1 até o fim, de um em um, com filtros: todo número muda junto. Depois, arrastando com o mouse."""
-    F = [[{"classe": ["T1"]}, {}, {"classe": ["T1", "T2"], "expurgo": ["Sem dia crítico"]}], [{"classe": ["T3"], "regional": ["Norte"]}, {"causa": ["MEIO AMBIENTE"], "classe": ["T1"]}, {"polo": ["Palmas"], "recorte": ["MT no Painel TMAE"], "classe": ["T2"]}]][parte]
-    for f in F:
-        p = c.pareto(f); N = p["N"]; x = g.evaluate("([f, v]) => t.cena(f, v, false)", [f, [["n", k] for k in range(1, N + 1)]])["r"]; ant = -1
-        for k, r in enumerate(x, 1):
+    f = [{"classe": ["T1"]}, {}, {"classe": ["T1", "T2"], "expurgo": ["Sem dia crítico"]}, {"classe": ["T3"], "regional": ["Norte"]}, {"causa": ["MEIO AMBIENTE"], "classe": ["T1"]}, {"polo": ["Palmas"], "recorte": ["MT no Painel TMAE"], "classe": ["T2"]}][parte]
+    p = c.pareto(f); N = p["N"]; ant = -1
+    for de in range(1, N + 1, 50):
+        x = g.evaluate("([f, v]) => t.cena(f, v, false)", [f, [["n", k] for k in range(de, min(de + 50, N + 1))]])["r"]
+        for k, r in enumerate(x, de):
             igual(r, c.tela(f, "n", k, linhas=False), (f, k)); v = int(r["cards"][1][1].replace(".", "")); assert v > ant or not p["r"][k - 1]["nae"], ("o NAE não subiu", f, k); ant = v
-        print("faixa de 1 a", N, f, "ok")
-    f = F[0]; p = c.pareto(f); g.evaluate("([f, v]) => t.cena(f, v, false)", [f, [["n", 1]]]); b = g.locator("#faixa").bounding_box(); y = b["y"] + b["height"] / 2; w = b["width"] - 20; ts, vistos, refez = [], set(), 0
+    print("faixa de 1 a", N, f, "ok"); g.evaluate("([f, v]) => t.cena(f, v, false)", [f, [["n", 1]]]); b = g.locator("#faixa").bounding_box(); y = b["y"] + b["height"] / 2; w = b["width"] - 20; ts, vistos, refez = [], set(), 0
     g.wait_for_timeout(2500); g.evaluate("() => { window.refeitos = 0; mapa.on('sourcedata', e => { if (e.sourceId === 'al' && e.tile && e.sourceDataType !== 'metadata') refeitos++; }); }")
     g.mouse.move(b["x"] + 10, y); g.mouse.down()
     for k in range(1, 41):
@@ -70,8 +70,8 @@ def sequencias(g):
     g.fill("#qtd", "151"); marca("polo", "Palmas"); ve({"polo": ["Palmas"]}, "n", 151); g.click("#limpar"); ve({}, "n", 151); diz("filtrou e limpou: a quantidade escolhida volta")
     for n in (66, 151, 328, 100): g.fill("#qtd", str(n)); ve({}, "n", n)
     diz("faixa em 66, 151 e 328 acende 20% AL, 80% NAE e Todos")
-    g.fill("#qtd", "500"); ve_caixa = lambda: g.input_value("#qtd"); g.wait_for_timeout(80); assert g.input_value("#faixa") == "328"; g.locator("h1").click(); g.locator("#qtd").blur(); assert ve_caixa() == "328"
-    g.fill("#qtd", ""); g.wait_for_timeout(80); g.locator("#qtd").blur(); assert ve_caixa() == "328"; g.fill("#qtd", "0"); g.wait_for_timeout(80); g.locator("#qtd").blur(); assert ve_caixa() == "328"; ve({}, "n", 328); diz("caixa com 500, vazia e zero")
+    g.fill("#qtd", "500"); ve_caixa = lambda: g.input_value("#qtd"); g.evaluate("t.quadro()"); assert g.input_value("#faixa") == "328"; g.locator("h1").click(); g.locator("#qtd").blur(); assert ve_caixa() == "328"
+    g.fill("#qtd", ""); g.evaluate("t.quadro()"); g.locator("#qtd").blur(); assert ve_caixa() == "328"; g.fill("#qtd", "0"); g.evaluate("t.quadro()"); g.locator("#qtd").blur(); assert ve_caixa() == "328"; ve({}, "n", 328); diz("caixa com 500, vazia e zero")
     g.locator("#faixa").focus(); g.keyboard.press("Home"); ve({}, "n", 1); [g.keyboard.press("ArrowRight") for _ in range(9)]; ve({}, "n", 10); g.keyboard.press("End"); ve({}, "n", 328); diz("faixa pelo teclado")
     # filtro aberto: marcar várias opções seguidas, com os números de dentro acompanhando
     g.fill("#qtd", "40"); f = {}
@@ -89,9 +89,9 @@ def sequencias(g):
         p = c.pareto(f); z = next(z for z in p["r"] if z["i"] == i); quer = [f"{z['pos']}º de {p['N']}", num(z["nae"]), pct(z["nae"], p["T"]), pct(z["ac"], p["T"]), dec(z["dec"]), dec(z["fec"])]; tem = g.locator("#det dd").all_inner_texts(); assert tem == quer, (f, tem, quer)
         assert g.locator("#det .cl b").all_inner_texts() == [num(z[k]) for k in CLASSE]
     g.click('#seg [value="80"]'); g.locator("tbody tr").nth(2).click(); i = c.pareto({})["r"][2]["i"]; ficha({}, i); mapa_igual(g, {}, "80", sel=i); marca("classe", "T1"); ficha({"classe": ["T1"]}, i); mapa_igual(g, {"classe": ["T1"]}, "80", sel=i)
-    g.fill("#qtd", "2"); g.wait_for_timeout(80); ficha({"classe": ["T1"]}, i); mapa_igual(g, {"classe": ["T1"]}, "n", 2, sel=i); outra = next(r for r in ("Norte", "Sul", "Centro") if r != c.A[i]["regional"]); marca("regional", outra); assert g.locator("#det").is_hidden(); g.click("#limpar"); diz("quadro do alimentador acompanha filtro e faixa, e fecha quando ele sai do filtro")
+    g.fill("#qtd", "2"); g.evaluate("t.quadro()"); ficha({"classe": ["T1"]}, i); mapa_igual(g, {"classe": ["T1"]}, "n", 2, sel=i); outra = next(r for r in ("Norte", "Sul", "Centro") if r != c.A[i]["regional"]); marca("regional", outra); assert g.locator("#det").is_hidden(); g.click("#limpar"); diz("quadro do alimentador acompanha filtro e faixa, e fecha quando ele sai do filtro")
     g.locator("tbody tr").nth(0).click(); assert g.locator("#det").is_visible(); g.keyboard.press("Escape"); assert g.locator("#det").is_hidden(); g.locator("tbody tr").nth(0).click(); g.click("#fecha"); assert g.locator("#det").is_hidden(); mapa_igual(g, {}, "n", 2); diz("fecha com Esc e com o x")
-    g.fill("#qtd", "10"); g.fill("#busca", "paraiso"); g.wait_for_timeout(80); t = g.locator("tbody tr"); quer = [z for z in c.pareto({})["r"] if "paraíso" in f"{c.A[z['i']]['se']} {c.A[z['i']]['municipio']}".lower()]; assert t.count() == len(quer) and g.locator("tbody tr.fora").count() == sum(z["pos"] > 10 for z in quer), t.count()
+    g.fill("#qtd", "10"); g.fill("#busca", "paraiso"); g.evaluate("t.quadro()"); t = g.locator("tbody tr"); quer = [z for z in c.pareto({})["r"] if "paraíso" in f"{c.A[z['i']]['se']} {c.A[z['i']]['municipio']}".lower()]; assert t.count() == len(quer) and g.locator("tbody tr.fora").count() == sum(z["pos"] > 10 for z in quer), t.count()
     g.fill("#busca", "zzz"); assert "Nenhum alimentador" in g.inner_text("tbody"); g.fill("#busca", ""); ve({}, "n", 10); diz("busca acha também quem está fora da lista")
     # filtro que zera tudo: polo sem a causa escolhida
     a, b, x = next((a, b, x) for x in c.V["causa"] for a in sorted({z["polo"] for z in c.A}) for b in sorted({z["polo"] for z in c.A}) if not c.pareto({"polo": [a], "causa": [x]})["T"] and c.pareto({"polo": [b], "causa": [x]})["T"])
@@ -100,13 +100,16 @@ def sequencias(g):
     g.click("#limpar"); ve({}, "20"); diz(f"filtro sem nenhum NAE ({a} e {x}) e volta")
 
 def mapa_(g):
-    """O mapa: cor de cada trecho em cenários variados, cor de verdade na imagem, satélite, roda do mouse e clique."""
+    """O mapa: cor de cada trecho e bolinha em cenários variados."""
     F = [{}, {"classe": ["T1"]}, {"classe": ["T2"]}, {"classe": ["T1", "T3"]}, {"regional": ["Norte"]}, {"causa": ["MEIO AMBIENTE"], "classe": ["T1"]}] + [c.sorteia(rnd) for _ in range(24)]
     for f in F:
         for v, n in (("20", 0), ("80", 0), ("todos", 0), ("n", 7)):
             g.evaluate("([f, v]) => t.cena(f, v, false)", [f, [[v, n]]])
             for cor in ("classe", "pareto"): g.evaluate("c => t.q('#cor button').find(b => b.value === c).click()", cor); mapa_igual(g, f, v, n, cor); assert g.evaluate("t.le(false).leg") == c.tela(f, v, n, cor, False)["leg"]
-    print("trechos certos em", len(F) * 8, "cenários"); g.evaluate("t.cena({}, [['todos', 0]], false)"); sat = []; g.on("response", lambda r: "arcgisonline" in r.url and sat.append(r.status))
+    print("trechos e bolinhas certos em", len(F) * 8, "cenários")
+def mouse(g):
+    """Cor de verdade na imagem, satélite, zoom na área filtrada, roda do mouse e clique."""
+    g.evaluate("t.cena({}, [['todos', 0]], false)"); sat = []; g.on("response", lambda r: "arcgisonline" in r.url and sat.append(r.status))
     def cores(nome, quer, nao=()):
         g.wait_for_timeout(2500); im = Image.open(io.BytesIO(g.locator("#mapa").screenshot())).convert("RGB"); W, H = im.size; px = im.crop((30, 0, W - 60, H - 110)).getcolors(10**7); rgb = lambda h: tuple(int(h[k:k + 2], 16) for k in (1, 3, 5))
         q = {k: sum(n for n, x in px if all(abs(a - b) < 26 for a, b in zip(x, rgb(h)))) for k, h in {**CLASSE, "top": COR["a"], "demais": COR["c"]}.items()}; print("cores", nome, q); g.screenshot(path=FOTOS/f"mapa_{nome}.png")
@@ -141,10 +144,10 @@ def telas(g):
         g.click("#f-subcausa"); k = g.evaluate("(() => { const r = document.querySelector('.pop').getBoundingClientRect(); return [r.left, r.right - innerWidth]; })()"); assert k[0] >= 0 and k[1] <= 0, (w, k); w in (1184, 390) and g.screenshot(path=FOTOS/f"tela_{w}_filtro.png"); g.keyboard.press("Escape"); g.keyboard.press("Escape"); global feitos; feitos += 1
 
 with sync_playwright() as pw:
-    b = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]); leve = PARTE.startswith(("opcoes", "combinados", "sequencias", "faixa")); g = b.new_page(viewport=dict(width=1200, height=560) if leve else dict(width=1600, height=760)); erros = []
+    b = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]); leve = PARTE.startswith(("opcoes", "combinados", "sequencias", "faixa", "mapa")); g = b.new_page(viewport=dict(width=1200, height=560) if leve else dict(width=1600, height=760)); erros = []
     g.on("console", lambda m: m.type == "error" and erros.append(m.text)); g.on("pageerror", lambda e: erros.append(str(e))); g.set_default_timeout(20000)
     if leve: v = io.BytesIO(); Image.new("RGBA", (1, 1)).save(v, "PNG"); g.route("https://server.arcgisonline.com/**", lambda r: r.fulfill(status=200, content_type="image/png", body=v.getvalue(), headers={"Access-Control-Allow-Origin": "*"}))      # número não precisa de satélite
     g.goto(URL); g.wait_for_selector("#aviso", state="hidden", timeout=60000); g.evaluate(JS); leve and g.click('#base [value="nada"]')
-    try: {"opcoes": opcoes, "faixa": faixa, "combinados": combinados}[PARTE[:-1]](g, int(PARTE[-1]) - 1) if PARTE[-1].isdigit() else dict(sequencias=sequencias, mapa=mapa_, telas=telas)[PARTE](g)
+    try: {"opcoes": opcoes, "faixa": faixa, "combinados": combinados}[PARTE[:-1]](g, int(PARTE[-1]) - 1) if PARTE[-1].isdigit() else dict(sequencias=sequencias, mapa=mapa_, mouse=mouse, telas=telas)[PARTE](g)
     except Exception: g.screenshot(path=FOTOS/f"erro_{PARTE}.png"); print("erros do navegador:", erros[:5]); raise
     assert not erros, erros[:5]; print(f"{PARTE}: {feitos} conferências certas, {time.time() - t0:.0f} s"); b.close()
