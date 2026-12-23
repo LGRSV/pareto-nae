@@ -96,7 +96,7 @@ class Conta:
         o = dict(cards=[["Alimentadores", num(q), f"{pct(q, p['N'])} de {num(p['N'])}"], C("NAE", "nae", num), *cat, D("DEC (h)", "dec"), D("FEC", "fec")],
             seg=[["20", pct(p["A"], p["T"]) + " do NAE", vis == "20" or vis == "n" and q == p["k"]], ["80", num(p["b"]) + " AL", vis == "80" or vis == "n" and q == p["b"]], ["todos", num(p["N"]) + " AL", vis == "todos" or vis == "n" and q == p["N"]]],
             faixa=[str(max(1, q)), str(max(1, p["N"])), str(q), "/ " + num(p["N"]), pct(L["nae"], T["nae"]), not p["T"]], filtros=[NOMES[c] + (": " + (f"{len(f[c])} marcados" if len(f[c]) > 1 else f[c][0]) if f.get(c) else "") for c in TODOS],
-            leg=(["T1", "T2", "T3"] if cor == "classe" else [x for k in CIRC for x in al(PIC[k], dom[k])] if cor == "pic" else al("Nos 20%", g["a"]) + al("Até 80%", g["b"]) + al("Demais", g["c"])) + al("Sem NAE", g["z"]) + al("Fora da lista", len(s.A) - q),
+            leg=(["T1", "T2", "T3"] if cor == "classe" else [x for k in CIRC if T[k] for x in (al(PIC[k], dom[k]) or [PIC[k]])] if cor == "pic" else al("Nos 20%", g["a"]) + al("Até 80%", g["b"]) + al("Demais", g["c"])) + al("Sem NAE", g["z"]) + al("Fora da lista", len(s.A) - q),
             tempo=[periodo(*per[:2]), f"{x['al']}: {num(x['nae'])} NAE, {x['pos']}º" if x else f"{num(q)} alimentadores, {num(L['nae'])} NAE, {pct(L['nae'], T['nae'])}", [a for a in range(7) if per[:2] == (a * 12, a * 12 + 11)] or (["tudo"] if per[:2] == (0, 83) else []), per[2]])
         if linhas:
             o["linhas"] = [[str(z["pos"]), z["al"], f"{s.A[z['i']]['se']}, {s.A[z['i']]['polo']}", num(z["nae"]), pct(z["nae"], p["T"]), pct(z["ac"], p["T"])] for z in p["r"][:q]] or [["Nenhum NAE com esses filtros."]]

@@ -28,7 +28,7 @@ function recorta() {
   if (!porAl.has(est.sel)) est.sel = null;
   mostra();
 }
-function mostra() { q = quantos(p, est.vis, est.n); L = soma(p.r.slice(0, q)); numeros(); faixa(); lista(); curva(); detalhe(); tempo(); if (est.tela === 'grafico') calor(); if (est.tela === 'segundo') segundo(); pinta(); filtros(); }
+function mostra() { soltaTrecho(); q = quantos(p, est.vis, est.n); L = soma(p.r.slice(0, q)); numeros(); faixa(); lista(); curva(); detalhe(); tempo(); if (est.tela === 'grafico') calor(); if (est.tela === 'segundo') segundo(); pinta(); filtros(); }
 const logo = periodo => { refaz ||= !!periodo; quadro ||= requestAnimationFrame(() => { const r = refaz; quadro = 0; refaz = false; r ? recorta() : mostra(); }); };
 
 function numeros() {
@@ -42,7 +42,7 @@ function numeros() {
 }
 function faixa() {
   const r = $('#faixa'), c = $('#qtd');
-  r.disabled = c.disabled = $('#xls').disabled = !p.T; r.max = c.max = Math.max(1, p.N); r.value = q; if (document.activeElement !== c || est.vis !== 'n') c.value = q;
+  r.disabled = c.disabled = !p.T; $('#xls').disabled = gerando || !p.T; r.max = c.max = Math.max(1, p.N); r.value = q; if (document.activeElement !== c || est.vis !== 'n') c.value = q;
   r.style.setProperty('--p', (p.N > 1 ? 100 * Math.max(0, q - 1) / (p.N - 1) : 100) + '%');
   $('#de').textContent = '/ ' + N0(p.N); $('#fpct').textContent = pct(L.nae, T.nae);
 }
@@ -142,7 +142,7 @@ function calor() {
 // ---------------------------------------------------------------- segundo Pareto: os trechos dos alimentadores da lista, T1 e T2 juntos e T3 separado
 let g2 = [], pedeTrechos;
 const GRUPOS = [['T1 e T2', [1, 2]], ['T3', [3]]];
-function calcula2(lista) { const s = naePorTrecho(base, als, valores, F, est.de, est.ate, est.prev, trechos, lista); return GRUPOS.map(([nome, c]) => ({ nome, ...paretoTrechos(s, als, trechos, lista, c) })); }
+function calcula2(lista, o = { f: F, de: est.de, ate: est.ate, prev: est.prev }) { const s = naePorTrecho(base, als, valores, o.f, o.de, o.ate, o.prev, trechos, lista); return GRUPOS.map(([nome, c]) => ({ nome, ...paretoTrechos(s, als, trechos, lista, c) })); }
 const carregaTrechos = () => pedeTrechos ||= fetch(`trechos.json?${V}`).then(r => r.ok ? r.json() : Promise.reject(Error('trechos'))).then(t => { trechos = t; }).catch(e => { pedeTrechos = null; throw e; });
 function segundo() {
   const s = $('#segundo');
@@ -165,23 +165,24 @@ function curva2(s, g, m) {      // milhares de trechos: uma coluna por ponto de 
 }
 
 // ---------------------------------------------------------------- Excel da seleção
-let modelo;
+let modelo, gerando = false; const ROTULO = '<span>Baixar </span>Excel';
 const traz = src => new Promise((ok, erro) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => erro(Error(src)); document.head.append(s); });
 async function excel() {
-  const b = $('#xls'), rotulo = b.innerHTML; b.disabled = true; b.textContent = 'Gerando…';
+  if (gerando || !p.T) return; gerando = true;
+  const b = $('#xls'), s = { p, q, L, T, de: est.de, ate: est.ate, prev: est.prev, f: Object.fromEntries(Object.entries(F).map(([k, v]) => [k, new Set(v)])) }; let fim = ROTULO;      // a seleção do clique, mesmo que a tela mude durante a espera
+  b.disabled = true; b.textContent = 'Gerando…';
   try {
     if (!modelo) [modelo] = await Promise.all([fetch(`modelo_excel.json?${V}`).then(r => r.ok ? r.json() : Promise.reject(Error('modelo'))), traz('https://unpkg.com/fflate@0.8.2/umd/index.js'), carregaTrechos()]);
     else await carregaTrechos();
-    await new Promise(r => setTimeout(r, 30)); const per = nomePeriodo(valores, est.de, est.ate);
-    const f = Object.keys(NOMES).filter(c => F[c].size).map(c => [NOMES[c], [...F[c]].join(', ')]), semNae = q - p.r.slice(0, q).filter(x => x.nae).length, hoje = new Date().toLocaleDateString('pt-BR').replaceAll('/', '-');
-    const selecao = `${N0(q)} de ${N0(p.N)} alimentadores, do maior NAE para o menor${semNae ? ` (${semNae} sem NAE)` : ''}: ${N0(L.nae)} de ${N0(T.nae)} NAE, ${pct(L.nae, T.nae)}. Período: ${per}${est.prev ? ', com as substituições preventivas de conexão' : ''}.`;
-    const partes = montaExcel(modelo, { als, base, valores, f: F, de: est.de, ate: est.ate, prev: est.prev, p, q, g2: calcula2(p.r.slice(0, q).map(x => x.i)), selecao, filtros: f.length ? 'Filtros: ' + f.map(([c, v]) => `${c}: ${v}`).join('; ') : 'Sem filtros' });
+    await new Promise(r => setTimeout(r, 30)); const per = nomePeriodo(valores, s.de, s.ate);
+    const f = Object.keys(NOMES).filter(c => s.f[c].size).map(c => [NOMES[c], [...s.f[c]].join(', ')]), semNae = s.q - s.p.r.slice(0, s.q).filter(x => x.nae).length, hoje = new Date().toLocaleDateString('pt-BR').replaceAll('/', '-');
+    const selecao = `${N0(s.q)} de ${N0(s.p.N)} alimentadores, do maior NAE para o menor${semNae ? ` (${semNae} sem NAE)` : ''}: ${N0(s.L.nae)} de ${N0(s.T.nae)} NAE, ${pct(s.L.nae, s.T.nae)}. Período: ${per}${s.prev ? ', com as substituições preventivas de conexão' : ''}.${s.de < valores.semDec ? ' DEC e FEC só existem a partir de 2023.' : ''}`;
+    const partes = montaExcel(modelo, { als, base, valores, f: s.f, de: s.de, ate: s.ate, prev: s.prev, p: s.p, q: s.q, g2: calcula2(s.p.r.slice(0, s.q).map(x => x.i), s), selecao, filtros: f.length ? 'Filtros: ' + f.map(([c, v]) => `${c}: ${v}`).join('; ') : 'Sem filtros' });
     const zip = fflate.zipSync(Object.fromEntries(Object.entries(partes).map(([k, t]) => [k, fflate.strToU8(t)])), { level: 6 }), curto = f.map(x => x[1]).join(', ');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([zip], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-    a.download = `Pareto NAE - ${per.replace(/[\\/:*?"<>|]/g, '-')} - ${curto ? (curto.length > 50 ? 'filtrado' : curto.replace(/[\\/:*?"<>|]/g, '-')) + ' - ' : ''}${q} maiores - ${hoje}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
-    b.innerHTML = rotulo;
-  } catch (e) { console.error(e); b.textContent = 'Não gerou. Tentar de novo'; }
-  b.disabled = !p.T;
+    a.download = `Pareto NAE - ${per.replace(/[\\/:*?"<>|]/g, '-')} - ${curto ? (curto.length > 50 ? 'filtrado' : curto.replace(/[\\/:*?"<>|]/g, '-')) + ' - ' : ''}${s.q} maiores - ${hoje}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+  } catch (e) { console.error(e); fim = 'Não gerou. Tentar de novo'; }
+  gerando = false; b.innerHTML = fim; b.disabled = !p.T;
 }
 
 // ---------------------------------------------------------------- filtros
@@ -214,7 +215,7 @@ const aceso = [], bolas = [], CORCLASSE = ['match', ['get', 'c'], 'T1', CLASSE.T
 function pinta() {
   for (const k of ['cor', 'base', 'tela']) for (const b of $('#' + k).children) b.setAttribute('aria-pressed', b.value === est[k]);
   const g = { a: 0, b: 0, c: 0, z: 0, P: 0, I: 0, C: 0, X: 0 }; for (const x of p.r.slice(0, q)) { g[grupo(x)]++; if (x.nae) g[maior(x, CIRC)]++; }
-  $('#leg').innerHTML = (est.cor === 'classe' ? Object.entries(CLASSE).map(([c, k]) => [k, c]) : est.cor === 'pic' ? Object.entries(PIC).map(([c, t]) => [CIRC[c], t, g[c]]) : [[COR.a, 'Nos 20%', g.a], [COR.b, 'Até 80%', g.b], [COR.c, 'Demais', g.c]]).concat([[COR.z, 'Sem NAE', g.z], [COR.z, 'Fora da lista', als.length - q]])
+  $('#leg').innerHTML = (est.cor === 'classe' ? Object.entries(CLASSE).map(([c, k]) => [k, c]) : est.cor === 'pic' ? Object.entries(PIC).filter(([c]) => T[c]).map(([c, t]) => [CIRC[c], t, g[c] || '']) : [[COR.a, 'Nos 20%', g.a], [COR.b, 'Até 80%', g.b], [COR.c, 'Demais', g.c]]).concat([[COR.z, 'Sem NAE', g.z], [COR.z, 'Fora da lista', als.length - q]])
     .filter(l => l[2] !== 0).map(([k, t, n]) => `<span><i style="background:${k}"></i>${t}${n ? ` <b>${N0(n)}</b>` : ''}</span>`).join('');
   if (!pronto) return;
   // aceso = alimentador na lista e com NAE naquela classe; muda só a cor do trecho, sem refazer o mapa
@@ -342,7 +343,7 @@ async function inicia() {
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.f')) fechaPop(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('.pop')) fechaPop(); else if (est.sel !== null) escolhe(null); } });
   $('#seg').onclick = e => { const b = e.target.closest('button'); if (b) { est.vis = b.value; mostra(); $('#lista').scrollTop = 0; } };
-  for (const k of ['cor', 'base']) $('#' + k).onclick = e => { const b = e.target.closest('button'); if (b) { est[k] = b.value; mostra(); } };
+  for (const k of ['cor', 'base']) $('#' + k).onclick = e => { const b = e.target.closest('button'); if (b) { est[k] = b.value; mostra(); if (k === 'cor' && innerWidth > 820) $('#lista tr.sel')?.scrollIntoView({ block: 'center' }); } };
   $('#faixa').oninput = $('#qtd').oninput = e => { const n = Math.round(+e.target.value); if (n >= 1) { est.vis = 'n'; est.n = n; logo(); } };
   $('#tela').onclick = e => { const b = e.target.closest('button'); if (b) trocaTela(b.value); };
   $('#cheia').onclick = () => { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(() => telaCheia(true)); else telaCheia(!d.body.classList.contains('cheia')); };

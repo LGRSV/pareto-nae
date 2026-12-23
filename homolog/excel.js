@@ -17,9 +17,10 @@ function montaExcel(modelo, { als, base: b, valores: v, f, de, ate, prev, p, q, 
     const j = pos[b.al[k]]; if (j < 0) return; const t = mensal ? b.mes[k] : b.mes[k] / 12 | 0, c = ((((j * 84 + t) * 3 + b.classe[k]) * 256 + b.par[k]) * 5 + b.recorte[k]) * 2 + b.expurgo[k];
     let o = junta.get(c); if (!o) junta.set(c, o = { j, t, k, nae: 0, dec: 0, fec: 0 }); o.nae += b.nae[k]; o.dec += b.dec[k]; o.fec += b.fec[k];
   });
+  const anoDe = t => { const i = Math.max(de, t * 12), z = Math.min(ate, t * 12 + 11); return z === v.meses - 1 && i % 12 === 0 ? 'até ' + v.ate.slice(0, 5) : i % 12 || z % 12 < 11 ? `${MESES[i % 12]} a ${MESES[z % 12]}` : 'Ano todo'; };      // parte do ano que está no período
   const linhas = [...junta.values()].sort((x, y) => x.t - y.t || x.j - y.j).map(({ j, t, k, nae, dec, fec }) => {
     const a = als[com[j].i], c = v.classe[b.classe[k]], r = K[b.pic[k]], m = mensal ? t % 12 : -1;
-    return [v.inicio + (mensal ? t / 12 | 0 : t), m < 0 ? 'Ano todo' : `${String(m + 1).padStart(2, '0')} ${MESES[m]}`, a.al, a.se, a.municipio, a.regional, a.polo, c, PIC[r], v.causa[b.causa[k]], v.subcausa[b.subcausa[k]], v.recorte[b.recorte[k]], v.expurgo[b.expurgo[k]], nae, dec || null, fec || null, ...T3.map(x => x === c ? nae : null), ...K.map(x => x === r ? nae : null)];
+    return [v.inicio + (mensal ? t / 12 | 0 : t), m < 0 ? anoDe(t) : `${String(m + 1).padStart(2, '0')} ${MESES[m]}`, a.al, a.se, a.municipio, a.regional, a.polo, c, PIC[r], v.causa[b.causa[k]], v.subcausa[b.subcausa[k]], v.recorte[b.recorte[k]], v.expurgo[b.expurgo[k]], nae, dec || null, fec || null, ...T3.map(x => x === c ? nae : null), ...K.map(x => x === r ? nae : null)];
   });
   const d = { agora: new Date().toISOString().slice(0, 19) + 'Z', selecao: ex(selecao), filtros: ex(filtros) }, itens = {}, C = n => modelo.campos.indexOf(n);
   for (const i of modelo.lista) {
@@ -46,13 +47,13 @@ function montaExcel(modelo, { als, base: b, valores: v, f, de, ate, prev, p, q, 
   d.corpo3 = corpo(16, L3, E.tempo); d.local3 = `A15:M${15 + L3.length}`; d.linhas3 = linhasT(niveis(L3, [C('Ano'), C('Mês')])); totais(3, 2, [S.nae, 1, ...cols(S), S.dec, S.fec]);
   // tabelas com linha de total: SUBTOTAL muda com o filtro da tabela
   const tabela = (n, chave, tb, nomes, L, es, conta, somas) => {
-    const fim = L.length + 2, tot = nomes.map((nome, c) => c === 0 ? cel(fim, 0, 'Total', es[0]) : nome === conta ? [103, L.length] : somas.includes(nome) ? [109, L.reduce((t, l) => t + (l[c] || 0), 0)] : '');
+    const fim = L.length + 2, tot = nomes.map((nome, c) => c === 0 ? cel(fim, 0, 'Total', es[0]) : nome === conta ? [103, L.filter(l => l[c] !== null && l[c] !== undefined).length] : somas.includes(nome) ? [109, L.reduce((t, l) => t + (l[c] || 0), 0)] : '');
     d['corpo' + n] = corpo(2, L, es) + `<row r="${fim}">${tot.map((t, c) => Array.isArray(t) ? `<c r="${col(c)}${fim}"${es[c] ? ` s="${es[c]}"` : ''}><f>SUBTOTAL(${t[0]},${tb}[${nomes[c]}])</f><v>${t[1]}</v></c>` : t).join('')}</row>`;
     d['ref_' + chave] = `A1:${col(nomes.length - 1)}${fim}`; d['filtro_' + chave] = `A1:${col(nomes.length - 1)}${fim - 1}`;
   };
   tabela(4, 'al', 'tbAlimentadores', ['Nº', 'Alimentador', 'Subestação', 'Município', 'Regional', 'Polo', 'NAE', '% do NAE', '% acumulado', ...T3, ...Object.values(PIC), 'DEC (h)', 'FEC'], lista.map(x => { const a = als[x.i]; return [x.pos, x.al, a.se, a.municipio, a.regional, a.polo, x.nae, x.nae / p.T, x.ac / p.T, ...cols(x), num(x.dec), num(x.fec)]; }), E.al, 'Alimentador', ['NAE', '% do NAE', ...T3, ...Object.values(PIC), 'DEC (h)', 'FEC']);
   g2.forEach((g, j) => tabela(5 + j, ['t12', 't3'][j], ['tbTrechosT1T2', 'tbTrechosT3'][j], ['Nº', 'Alimentador', 'Trecho', 'Classe', 'Regional', 'Polo', 'km', 'NAE', '% do NAE', '% acumulado', 'DEC (h)', 'FEC'],
-    (g.r.length ? g.r : [{ vazio: 1 }]).map(x => x.vazio ? [null, 'Sem NAE nesta classe'] : [x.pos, x.al, x.nome, 'T' + x.classe, als[x.i].regional, als[x.i].polo, x.metros / 1000, x.nae, x.nae / g.T, x.ac / g.T, num(x.dec), num(x.fec)]), E[['t12', 't3'][j]], 'Trecho', ['km', 'NAE', '% do NAE', 'DEC (h)', 'FEC']));
+    [...(g.r.length ? g.r : [{ vazio: 1 }]).map(x => x.vazio ? [null, 'Sem NAE nesta classe'] : [x.pos, x.al, x.nome, 'T' + x.classe, als[x.i].regional, als[x.i].polo, x.metros / 1000, x.nae, x.nae / g.T, x.ac / g.T, num(x.dec), num(x.fec)]), ...(g.sem ? [[null, 'Sem trecho identificado', null, null, null, null, null, g.sem]] : [])], E[['t12', 't3'][j]], 'Trecho', ['km', 'NAE', '% do NAE', 'DEC (h)', 'FEC']));
   d.corpo7 = corpo(2, linhas, E.base); d.ref_base = d.filtro_base = `A1:W${linhas.length + 1}`;
   const partes = Object.fromEntries(Object.entries(modelo.partes).map(([k, t]) => [k, t.replace(/\{\{(\w+)\}\}/g, (_, c) => { if (!(c in d)) throw Error('falta ' + c); return d[c]; })]));
   partes['xl/sharedStrings.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" uniqueCount="${textos.size}">${[...textos.keys()].map(t => `<si><t xml:space="preserve">${ex(t)}</t></si>`).join('')}</sst>`;
