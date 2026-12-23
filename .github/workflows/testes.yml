@@ -5,7 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       endereco: { description: 'Endereço a testar', default: 'https://lgrsv.github.io/pareto-nae/' }
-concurrency: { group: testes-${{ inputs.endereco || 'homolog' }}, cancel-in-progress: true }
+concurrency:
+  group: testes-${{ inputs.endereco || 'homolog' }}
+  cancel-in-progress: true
 permissions: { contents: read }
 env:
   URL: ${{ inputs.endereco || 'https://lgrsv.github.io/pareto-nae/homolog/' }}
