@@ -27,7 +27,7 @@ JS = """window.t = {
      t.q('#anos button')[a].click(); for (let i = 0; i < 11; i++) tecla('ArrowLeft', true); for (let i = a * 12; i < de; i++) tecla('ArrowRight', false); for (let i = de; i < ate; i++) tecla('ArrowRight', true); await t.quadro(); }
    t.per = [de, ate, prev];
  },
- async cena(f, vistas, linhas, per = [72, 83, false]) { const l = document.querySelector('#limpar'); if (!l.disabled) l.click(); const pops = []; for (const c in f) { const [falta, o] = t.filtro(c, f[c]); if (falta.length) return { falta: [c, falta] }; pops.push(o); } await t.periodo(...per);
+ async cena(f, vistas, linhas, per = [72, 83, false]) { const l = document.querySelector('#limpar'); if (!l.disabled) l.click(); await t.periodo(...per); const pops = []; for (const c in f) { const [falta, o] = t.filtro(c, f[c]); if (falta.length) return { falta: [c, falta] }; pops.push(o); }
    const r = []; for (const [v, n] of vistas) { await t.vista(v, n); r.push(t.le(linhas)); } return { r, pops }; },
  mapa: (n, m) => [Array.from({ length: n }, (_, id) => { const s = mapa.getFeatureState({ source: 'al', id }); return [s.cor, s.op]; }), Array.from({ length: m }, (_, id) => { const s = mapa.getFeatureState({ source: 'pt', id }); return [s.cor, s.op, s.r]; })]
 }"""
@@ -47,7 +47,9 @@ def mapa_igual(g, f, vis, n=10, cor="classe", sel=None, per=HOJE):
 def opcoes(g, parte):
     """Cada opção de cada filtro, sozinha, nas três visualizações e com 10 na faixa."""
     F = [{k: [v]} for k in TODOS for v in (c.V[k] if k in CAMPOS else sorted({a[k] for a in c.A}))]
-    for f in ([{}] + F)[parte::3]: cenas(g, [f], [("20", 0), ("80", 0), ("todos", 0), ("n", 10)]); p = c.periodo_ao_acaso(rnd); cenas(g, [f], [("80", 0), ("n", 25)], per=p)
+    for f in ([{}] + F)[parte::3]:      # opção que não existe em 2026 (ou só com as preventivas) é testada num período em que ela existe
+        p0 = HOJE if c.pareto(f, HOJE)["T"] else next((p for p in (c.periodo_ao_acaso(rnd) for _ in range(12)) if c.pareto(f, p)["T"]), (0, 83, True)); cenas(g, [f], [("20", 0), ("80", 0), ("todos", 0), ("n", 10)], per=p0)
+        p = next((p for p in (c.periodo_ao_acaso(rnd) for _ in range(12)) if c.pareto(f, p)["T"]), (0, 83, True)); cenas(g, [f], [("80", 0), ("n", 25)], per=p)
 def faixa(g, parte):
     """A faixa de 1 até o fim, de um em um, com filtros: todo número muda junto. Depois, arrastando com o mouse."""
     f = [{"classe": ["T1"]}, {}, {"classe": ["T1", "T2"], "expurgo": ["Sem dia crítico"]}, {"classe": ["T3"], "regional": ["Norte"]}, {"causa": ["MEIO AMBIENTE"], "classe": ["T1"]}, {"polo": ["Palmas"], "recorte": ["MT no Painel TMAE"], "classe": ["T2"]}][parte]
@@ -94,7 +96,7 @@ def sequencias(g):
         if k != "recorte": g.locator(".pop label", has=g.locator(f'input[value="{f[k][-1]}"]')).click(); f[k].pop()
         g.keyboard.press("Escape"); assert not g.locator(".pop").count()
     g.click("#limpar"); ve({}, "n", 40); diz("filtro aberto: números de dentro mudam a cada marca")
-    g.click("#f-subcausa"); g.fill("#q-subcausa", "conexao"); vis = g.locator(".pop label:visible").count(); assert vis == sum("conexao" in sem_acento(v) for v in c.V["subcausa"]), vis; g.keyboard.press("Escape"); diz("busca no filtro sem acento")
+    g.click("#f-subcausa"); g.fill("#q-subcausa", "conexao"); vis = g.locator(".pop label:visible").count(); assert vis == sum("conexao" in sem_acento(z[0]) for z in c.opcoes({}, "subcausa", ())), vis; g.keyboard.press("Escape"); diz("busca no filtro sem acento")
     # alimentador escolhido: o quadro dele acompanha filtro e faixa
     def ficha(f, i):
         p = c.pareto(f); z = next(z for z in p["r"] if z["i"] == i); quer = [f"{z['pos']}º de {p['N']}", num(z["nae"]), pct(z["nae"], p["T"]), pct(z["ac"], p["T"]), dec(z["dec"]), dec(z["fec"])]; tem = g.locator("#det dd").all_inner_texts(); assert tem == quer, (f, tem, quer)
@@ -123,7 +125,7 @@ def tempo(g, parte):
         for a in range(7):
             g.click(f'#anos [value="{a}"]'); per = (12 * a, 12 * a + 11, False); ve({}, "80", 0, per, ("ano", a))
         g.click('#anos [value="tudo"]'); ve({}, "80", 0, (0, 83, False), "tudo"); print("anos e Tudo ok")
-        g.click('#anos [value="3"]'); g.locator("#meses").focus(); g.keyboard.press("ArrowRight"); ve({}, "80", 0, (37, 48, False), "seta"); g.keyboard.press("Shift+ArrowLeft"); g.keyboard.press("Shift+ArrowLeft"); ve({}, "80", 0, (37, 46, False), "shift seta"); g.keyboard.press("End"); ve({}, "80", 0, (73, 82, False), "End")
+        g.click('#anos [value="3"]'); g.locator("#meses").focus(); g.keyboard.press("ArrowRight"); ve({}, "80", 0, (37, 48, False), "seta"); g.keyboard.press("Shift+ArrowLeft"); g.keyboard.press("Shift+ArrowLeft"); ve({}, "80", 0, (37, 46, False), "shift seta"); g.keyboard.press("End"); ve({}, "80", 0, (74, 83, False), "End")
         g.keyboard.press("Home"); ve({}, "80", 0, (0, 9, False), "Home"); [g.keyboard.press("Shift+ArrowLeft") for _ in range(15)]; ve({}, "80", 0, (0, 0, False), "um mês só"); print("teclado ok")
         g.click('#anos [value="6"]'); g.mouse.move(X(5), y); g.mouse.down(); g.mouse.move(X(20), y, steps=6); g.mouse.up(); ve({}, "80", 0, (5, 20, False), "arrastou um período novo")
         g.mouse.move(X(10), y); g.mouse.down(); g.mouse.move(X(16), y, steps=4); g.mouse.up(); ve({}, "80", 0, (11, 26, False), "arrastou o período")

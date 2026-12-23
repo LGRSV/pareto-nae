@@ -23,7 +23,7 @@ h1{font-size:21px;line-height:1.1;margin:0;white-space:nowrap}h1 em{color:var(--
 #qt{flex:1;display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;background:var(--pn);border:1px solid var(--li);border-radius:10px;white-space:nowrap}
 #de,#fpct{font-family:var(--mono)}#fpct{min-width:7ch;text-align:right;color:var(--a)}#de{color:var(--ap)}
 #qtd{width:58px;height:32px;text-align:right;font:600 16px var(--mono);background:var(--bg);border:1px solid var(--li);border-radius:6px;padding:0 8px;appearance:textfield;-moz-appearance:textfield}#qtd::-webkit-inner-spin-button{appearance:none;margin:0}
-#faixa{flex:1;appearance:none;width:80px;height:32px;background:none;margin:0;cursor:pointer}
+#faixa{flex:1;appearance:none;width:80px;min-width:120px;height:32px;background:none;margin:0;cursor:pointer}
 #faixa::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--a) var(--p,50%),var(--li) var(--p,50%))}
 #faixa::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--a) var(--p,50%),var(--li) var(--p,50%))}
 #faixa::-webkit-slider-thumb{appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:#fff;border:3px solid var(--a)}
@@ -82,7 +82,7 @@ tr[data-i]{cursor:pointer}tr[data-i]:hover{background:#ffffff0d}tr.sel{backgroun
 .maplibregl-popup-content{background:var(--pn);border:1px solid #ffffff24;border-radius:12px;padding:10px 14px;font:14px/1.4 "IBM Plex Sans",system-ui,sans-serif;color:var(--ink)}.maplibregl-popup-tip{display:none}
 .maplibregl-ctrl-group{background:#c9d0d4!important}
 @media(min-width:1081px) and (max-width:1500px){#cards i{display:none}#cards u{display:inline}}
-@media(max-width:1300px){body{grid-template-columns:minmax(0,1fr) 390px}#cards div{padding-inline:10px}#cards b{font-size:19px}#xls span{display:none}}
+@media(max-width:1300px){body{grid-template-columns:minmax(0,1fr) 390px}#cards div{padding-inline:10px}#cards b{font-size:19px}.l1{flex-wrap:wrap}#qt{flex:1 1 100%}}
 @media(max-width:1080px){.l1{flex-wrap:wrap}#qt{flex:1 1 100%}#cards,#cards.k4{grid-template-columns:repeat(12,minmax(0,1fr))}#cards div{grid-column:span 3}#cards .k{order:1;grid-column:span var(--k);border-top:1px solid var(--li)}#cards div:nth-child(3){border-left:0}#filtros{grid-template-columns:repeat(4,minmax(0,1fr))}body{grid-template-columns:minmax(0,1fr) 340px}#lista th:nth-child(3),#lista td:nth-child(3){display:none}#t-linha{flex-wrap:wrap}#segundo{grid-template:auto/minmax(0,1fr);overflow:auto}#segundo article{grid-template-rows:auto auto 120px auto auto}.t2{max-height:50vh}}
 @media(max-width:820px){:root{--h:44px}html,body{height:auto}body{display:block;overflow:visible;overflow-x:clip}#mapa{position:relative;height:62vh;min-height:400px}#aviso{height:62vh}main,main.grafico{display:block;overflow:visible}#palco,#segundo{overflow:visible}#cheia{display:none}#segundo{padding-top:14px}#s-topo{padding:0}main.grafico #meses{height:240px}#calor{max-height:70vh}
 #ctl,main:has(#det:not([hidden])) #ctl,main.grafico #ctl{margin:0;max-width:none;justify-content:flex-start;padding:12px 16px}#ctl .seg{flex:1 1 auto;min-width:max-content}#ctl .seg button{flex:1 1 auto;min-width:max-content;padding:0 9px}
@@ -105,7 +105,7 @@ tr[data-i]{cursor:pointer}tr[data-i]:hover{background:#ffffff0d}tr.sel{backgroun
 <aside><div id="topo"><svg id="curva" role="img" aria-label="Curva de Pareto: NAE acumulado por alimentador"></svg><input type="search" id="busca" placeholder="Buscar alimentador, SE ou município" aria-label="Buscar alimentador, SE ou município"></div>
  <div id="lista"><table><thead><tr><th>Nº</th><th>Alimentador</th><th>2020 a 2026</th><th>NAE</th><th>% do NAE</th><th>% acum.</th></tr></thead><tbody></tbody></table></div></aside>
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
-<script src="excel.js?v=99775103"></script>
-<script src="motor.js?v=99775103"></script>
-<script src="pagina.js?v=99775103"></script>
+<script src="excel.js?v=10a9ffb4"></script>
+<script src="motor.js?v=10a9ffb4"></script>
+<script src="pagina.js?v=10a9ffb4"></script>
 </body></html>

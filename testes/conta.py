@@ -11,7 +11,8 @@ MESES = "jan fev mar abr mai jun jul ago set out nov dez".split(); HOJE = (72, 8
 sem_acento = lambda t: "".join(c for c in unicodedata.normalize("NFD", t) if not unicodedata.combining(c)).lower()
 
 def num(v, d=0):
-    s = f"{Decimal(v).quantize(Decimal(1).scaleb(-d), ROUND_HALF_UP):,.{d}f}"
+    v = v.item() if hasattr(v, "item") else v; v = Decimal(repr(v)) if isinstance(v, float) else Decimal(v)      # o navegador arredonda o número mais curto que representa o valor
+    s = f"{v.quantize(Decimal(1).scaleb(-d), ROUND_HALF_UP):,.{d}f}"
     return s.replace(",", "x").replace(".", ",").replace("x", ".")
 pct = lambda a, b: num(100 * a / b if b else 0, 2) + "%"
 dec = lambda v: num(v, 4 if v and v < .1 else 2)
