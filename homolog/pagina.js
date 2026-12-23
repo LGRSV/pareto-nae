@@ -34,7 +34,7 @@ const logo = periodo => { refaz ||= !!periodo; quadro ||= requestAnimationFrame(
 function numeros() {
   const c = (nome, v, sub, cor) => `<div${cor ? ` class="k"` : ''}><span${cor ? ` style="color:${cor}"` : ''}>${nome}</span><b>${v}</b><small>${sub}</small></div>`, visaoPic = est.cor === 'pic';
   const k = visaoPic ? Object.keys(PIC).filter(k => k !== 'X' || T.X) : Object.keys(CLASSE), semDec = est.ate < valores.semDec; $('#cards').className = 'k' + k.length;
-  $('#cards').innerHTML = c('Alimentadores', N0(q), `${pct(q, p.N)} de ${N0(p.N)}`) + c('NAE', N0(L.nae), `${pct(L.nae, T.nae)} de ${N0(T.nae)}`) +
+  $('#cards').innerHTML = c('<i>Alimentadores</i><u>AL</u>', N0(q), `${pct(q, p.N)} de ${N0(p.N)}`) + c('NAE', N0(L.nae), `${pct(L.nae, T.nae)} de ${N0(T.nae)}`) +
     k.map(k => visaoPic ? c(k === 'X' ? '<i>Sem causa</i><u>?</u>' : `${k}<i>${PIC[k].slice(1)}</i>`, N0(L[k]), pct(L[k], L.nae) + ' do NAE', CIRC[k]) : c(k, N0(L[k]), `${pct(L[k], T[k])} de ${N0(T[k])}`, CLASSE[k])).join('') +
     [['DEC (h)', 'dec'], ['FEC', 'fec']].map(([n, k]) => semDec ? c(n, '–', 'só desde 2023') : c(n, dec(L[k]), `${est.de < valores.semDec ? 'desde 2023: ' : ''}${pct(L[k], T[k])} de ${dec(T[k])}`)).join('');
   const alvo = { 20: [p.k, pct(p.A, p.T) + ' do NAE'], 80: [p.b, N0(p.b) + ' AL'], todos: [p.N, N0(p.N) + ' AL'] };
@@ -235,7 +235,9 @@ function pinta() {
   for (const b of ['sat', 'rua']) mapa.setLayoutProperty(b, 'visibility', est.base === b ? 'visible' : 'none');
   mapa.setLayoutProperty('uf-f', 'visibility', est.base === 'nada' ? 'visible' : 'none');
 }
-const margem = () => innerWidth > 820 ? { left: est.sel === null ? 24 : 350, right: 40, top: 24, bottom: 70 } : 30;
+// margem do zoom: nunca maior que uma parte do mapa, senão o zoom não tem para onde ir em janela baixa
+const folga = (l, r, t, b) => { const m = $('#mapa'), w = m.clientWidth, h = m.clientHeight, f = (x, k) => Math.round(Math.max(0, Math.min(x, k))); return innerWidth > 820 ? { left: f(l, w * .4), right: f(r, w * .1), top: f(t, h * .15), bottom: f(b, h * .2) } : f(30, Math.min(w, h) * .1); };
+const margem = () => folga(est.sel === null ? 24 : 350, 40, 24, 70);
 function enquadra(ids) {
   if (!pronto || !ids.length) return; if (est.tela !== 'mapa') { pendente = ids; return; } pendente = null;
   const b = ids.map(i => caixas[i]);
@@ -261,7 +263,7 @@ async function vaiTrecho(i, t) {
   soltaTrecho(); est.sel = i; pendente = null; trocaTela('mapa'); if (!pronto) return;
   const l = (await (tracado[al] ||= fetch(`tracado/${al}.json?${V}`).then(r => r.json())))[t], c = l.flat(); if (est.sel !== i || est.tela !== 'mapa') return;
   mapa.getSource('um-tre').setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { c: 'T' + x.classe }, geometry: { type: 'MultiLineString', coordinates: l } }] });
-  const xs = c.map(c => c[0]), ys = c.map(c => c[1]); mapa.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: innerWidth > 820 ? { left: 370, right: 60, top: 90, bottom: 80 } : 60, maxZoom: 15, duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 900 });
+  const xs = c.map(c => c[0]), ys = c.map(c => c[1]); mapa.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: folga(370, 60, 90, 80), maxZoom: 15, duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 900 });
   ficha = new maplibregl.Popup({ closeOnClick: false, offset: 12, maxWidth: '300px' }).setLngLat(c[0]).setHTML(`<b>Trecho ${esc(x.nome)}</b> de ${esc(al)}<br>${N0(x.nae)} NAE em ${N1(x.metros / 1000)} km<br>${N0(x.pos)}º de ${N0(g.N)} trechos ${g.nome}, ${pct(x.nae, g.T)}`).addTo(mapa); ficha.on('close', soltaTrecho);
   if (innerWidth <= 820) $('main').scrollIntoView();
 }
