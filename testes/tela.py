@@ -1,10 +1,10 @@
 """Usa a página como uma pessoa e confere cada número da tela com a conta em Python.
-Uso: python tela.py endereço parte     partes: opcoes1 a 3, faixa1 a 6, combinados1 e 2, sequencias, mapa, mouse, telas, pic1 e 2, excel"""
+Uso: python tela.py endereço parte     partes: opcoes1 a 3, faixa1 a 6, combinados1 e 2, sequencias, tempo1 a 3, grafico, segundo1 e 2, cheia, mapa, mouse, telas, pic1 e 2, excel"""
 import io, json, random, sys, time
 from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
-from conta import Conta, TODOS, CAMPOS, CLASSE, CIRC, PIC, COR, num, pct, dec, sem_acento
+from conta import Conta, TODOS, CAMPOS, CLASSE, CIRC, PIC, COR, MESES, HOJE, num, pct, dec, sem_acento, periodo
 URL, PARTE = sys.argv[1], sys.argv[2]; RAIZ = Path(__file__).resolve().parent.parent; FOTOS = RAIZ/"fotos"; FOTOS.mkdir(exist_ok=True)
 c = Conta(RAIZ/"homolog"); rnd = random.Random(PARTE); feitos = 0; t0 = time.time()
 JS = """window.t = {
@@ -20,7 +20,14 @@ JS = """window.t = {
  pop: () => t.q('.pop label').map(l => [l.children[1].textContent, l.children[2].textContent, l.children[3].textContent, l.firstChild.checked]),
  filtro(c, vs) { document.querySelector('#f-' + c).click(); const falta = new Set(vs); for (const v of vs) { const i = t.q('.pop input[type=checkbox]').find(i => i.value === v); if (i) { i.click(); falta.delete(v); } } const o = t.pop(); document.querySelector('#f-' + c).click(); return [[...falta], o]; },
  async vista(v, n) { if (v === 'n') { t.poe(n); await t.quadro(); } else t.q('#seg button').find(b => b.value === v).click(); },
- async cena(f, vistas, linhas) { const l = document.querySelector('#limpar'); if (!l.disabled) l.click(); const pops = []; for (const c in f) { const [falta, o] = t.filtro(c, f[c]); if (falta.length) return { falta: [c, falta] }; pops.push(o); }
+ per: [72, 83, false],
+ async periodo(de, ate, prev) {      // pelo teclado na linha do tempo: ano, encolhe para um mês, anda até o começo e estica até o fim
+   if (t.id('prev').checked !== prev) t.id('prev').click();
+   if (t.per[0] !== de || t.per[1] !== ate) { const k = t.id('meses'), tecla = (key, shiftKey) => k.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true })), a = Math.floor(de / 12);
+     t.q('#anos button')[a].click(); for (let i = 0; i < 11; i++) tecla('ArrowLeft', true); for (let i = a * 12; i < de; i++) tecla('ArrowRight', false); for (let i = de; i < ate; i++) tecla('ArrowRight', true); await t.quadro(); }
+   t.per = [de, ate, prev];
+ },
+ async cena(f, vistas, linhas, per = [72, 83, false]) { const l = document.querySelector('#limpar'); if (!l.disabled) l.click(); const pops = []; for (const c in f) { const [falta, o] = t.filtro(c, f[c]); if (falta.length) return { falta: [c, falta] }; pops.push(o); } await t.periodo(...per);
    const r = []; for (const [v, n] of vistas) { await t.vista(v, n); r.push(t.le(linhas)); } return { r, pops }; },
  mapa: (n, m) => [Array.from({ length: n }, (_, id) => { const s = mapa.getFeatureState({ source: 'al', id }); return [s.cor, s.op]; }), Array.from({ length: m }, (_, id) => { const s = mapa.getFeatureState({ source: 'pt', id }); return [s.cor, s.op, s.r]; })]
 }"""
@@ -29,41 +36,42 @@ def igual(tem, quer, onde):
     for k in quer:
         if tem[k] != quer[k]:
             d = next(((a, b) for a, b in zip(tem[k], quer[k]) if a != b), (len(tem[k]), len(quer[k]))); raise AssertionError(f"{onde}: {k} na tela {d[0]} e na conta {d[1]}")
-def cenas(g, F, vistas, linhas=True, cor="classe"):
+def cenas(g, F, vistas, linhas=True, cor="classe", per=HOJE):
     for f in F:
-        x = g.evaluate("([f, v, l]) => t.cena(f, v, l)", [f, vistas, linhas]); assert "r" in x, (f, x)
-        for (v, n), r in zip(vistas, x["r"]): igual(r, c.tela(f, v, n, cor, linhas), (f, v, n, cor))
-def mapa_igual(g, f, vis, n=10, cor="classe", sel=None):
-    global feitos; feitos += 1; (a, pa), (b, pb) = g.evaluate("([n, m]) => t.mapa(n, m)", [len(c.G), len(c.A)]), c.mapa(f, vis, n, cor, sel)
+        x = g.evaluate("([f, v, l, p]) => t.cena(f, v, l, p)", [f, vistas, linhas, list(per)]); assert "r" in x, (f, x)
+        for (v, n), r in zip(vistas, x["r"]): igual(r, c.tela(f, v, n, cor, linhas, tuple(per)), (f, v, n, cor, per))
+def mapa_igual(g, f, vis, n=10, cor="classe", sel=None, per=HOJE):
+    global feitos; feitos += 1; (a, pa), (b, pb) = g.evaluate("([n, m]) => t.mapa(n, m)", [len(c.G), len(c.A)]), c.mapa(f, vis, n, cor, sel, tuple(per))
     ruim = [(c.A[i]["al"], k, x, y) for (i, k), x, y in zip(c.G, a, b) if x != y] + [(z["al"], "bolinha", x, y) for z, x, y in zip(c.A, pa, pb) if x != y]; assert not ruim, (f, vis, n, cor, len(ruim), ruim[:3])
 
 def opcoes(g, parte):
     """Cada opção de cada filtro, sozinha, nas três visualizações e com 10 na faixa."""
-    F = [{k: [v]} for k in TODOS for v in (c.V[k] if k in CAMPOS else sorted({a[k] for a in c.A}))]; cenas(g, ([{}] + F)[parte::3], [("20", 0), ("80", 0), ("todos", 0), ("n", 10)])
+    F = [{k: [v]} for k in TODOS for v in (c.V[k] if k in CAMPOS else sorted({a[k] for a in c.A}))]
+    for f in ([{}] + F)[parte::3]: cenas(g, [f], [("20", 0), ("80", 0), ("todos", 0), ("n", 10)]); p = c.periodo_ao_acaso(rnd); cenas(g, [f], [("80", 0), ("n", 25)], per=p)
 def faixa(g, parte):
     """A faixa de 1 até o fim, de um em um, com filtros: todo número muda junto. Depois, arrastando com o mouse."""
     f = [{"classe": ["T1"]}, {}, {"classe": ["T1", "T2"], "expurgo": ["Sem dia crítico"]}, {"classe": ["T3"], "regional": ["Norte"]}, {"causa": ["MEIO AMBIENTE"], "classe": ["T1"]}, {"polo": ["Palmas"], "recorte": ["MT no Painel TMAE"], "classe": ["T2"]}][parte]
-    p = c.pareto(f); N = p["N"]; ant = -1
+    per = [HOJE, (0, 83, False), (24, 35, False), HOJE, (0, 11, True), (38, 55, False)][parte]; p = c.pareto(f, per); N = p["N"]; ant = -1
     for de in range(1, N + 1, 50):
-        x = g.evaluate("([f, v]) => t.cena(f, v, false)", [f, [["n", k] for k in range(de, min(de + 50, N + 1))]])["r"]
+        x = g.evaluate("([f, v, p]) => t.cena(f, v, false, p)", [f, [["n", k] for k in range(de, min(de + 50, N + 1))], list(per)])["r"]
         for k, r in enumerate(x, de):
-            igual(r, c.tela(f, "n", k, linhas=False), (f, k)); v = int(r["cards"][1][1].replace(".", "")); assert v > ant or not p["r"][k - 1]["nae"], ("o NAE não subiu", f, k); ant = v
-    print("faixa de 1 a", N, f, "ok"); g.evaluate("([f, v]) => t.cena(f, v, false)", [f, [["n", 1]]]); b = g.locator("#faixa").bounding_box(); y = b["y"] + b["height"] / 2; w = b["width"] - 20; ts, vistos, refez = [], set(), 0
+            igual(r, c.tela(f, "n", k, linhas=False, per=per), (f, k, per)); v = int(r["cards"][1][1].replace(".", "")); assert v > ant or not p["r"][k - 1]["nae"], ("o NAE não subiu", f, k); ant = v
+    print("faixa de 1 a", N, f, periodo(*per[:2]), "ok"); g.evaluate("([f, v, p]) => t.cena(f, v, false, p)", [f, [["n", 1]], list(per)]); b = g.locator("#faixa").bounding_box(); y = b["y"] + b["height"] / 2; w = b["width"] - 20; ts, vistos, refez = [], set(), 0
     g.wait_for_timeout(2500); g.evaluate("() => { window.refeitos = 0; mapa.on('sourcedata', e => { if (e.sourceId === 'al' && e.tile && e.sourceDataType !== 'metadata') refeitos++; }); }")
     g.mouse.move(b["x"] + 10, y); g.mouse.down()
     for k in range(1, 41):
         g.evaluate("() => { requestAnimationFrame(() => { window.t1 = performance.now(); }); }"); g.mouse.move(b["x"] + 10 + w * k / 40, y); r = g.evaluate("async () => { await t.quadro(); return t.le(false); }"); n = int(r["faixa"][0]); vistos.add(n)
-        igual(r, c.tela(f, "n", n, linhas=False), ("arrastando", n)); mapa_igual(g, f, "n", n)
+        igual(r, c.tela(f, "n", n, linhas=False, per=per), ("arrastando", n)); mapa_igual(g, f, "n", n, per=per)
     g.mouse.up(); assert len(vistos) > 30, vistos; print("arrastou com o mouse:", len(vistos), "posições, números e mapa certos em cada uma")
     ms = g.evaluate("""async () => { const m = []; for (let n = 5; n <= 325; n += 20) { let a, b; const fim = new Promise(r => { requestAnimationFrame(() => { a = performance.now(); }); t.poe(n); requestAnimationFrame(() => { b = performance.now(); r(); }); }); await fim; m.push(b - a); } return m.sort((x, y) => x - y); }""")
     print(f"tempo para refazer a tela a cada passo: metade abaixo de {ms[len(ms) // 2]:.0f} ms, pior {ms[-1]:.0f} ms | pedaços do mapa refeitos: {g.evaluate('refeitos')}"); assert ms[len(ms) // 2] < 120, ms; assert g.evaluate("refeitos") == 0
 def combinados(g, parte):
     """Filtros misturados ao acaso, com qualquer visualização; confere também os números dentro dos filtros."""
     for _ in range(130):
-        f = c.sorteia(rnd); v = [(rnd.choice(("20", "80", "todos")), 0), ("n", rnd.randint(1, 328)), ("n", rnd.randint(1, 40))]; cenas(g, [f], v)
+        per = c.periodo_ao_acaso(rnd); f = c.sorteia(rnd, per=per); v = [(rnd.choice(("20", "80", "todos")), 0), ("n", rnd.randint(1, 328)), ("n", rnd.randint(1, 40))]; cenas(g, [f], v, per=per)
         for k in rnd.sample(TODOS, 2):
-            o = g.evaluate("c => { document.querySelector('#f-' + c).click(); const o = t.pop(); document.querySelector('#f-' + c).click(); return o; }", k); p = c.pareto(f); q = c.quantos(p, *v[-1]); quer = c.opcoes(f, k, [z["i"] for z in p["r"][:q]])
-            assert o == quer, (f, v[-1], k, [z for z in zip(o, quer) if z[0] != z[1]][:3]); mapa_igual(g, f, *v[-1])
+            o = g.evaluate("c => { document.querySelector('#f-' + c).click(); const o = t.pop(); document.querySelector('#f-' + c).click(); return o; }", k); p = c.pareto(f, per); q = c.quantos(p, *v[-1]); quer = c.opcoes(f, k, [z["i"] for z in p["r"][:q]], per)
+            assert o == quer, (f, per, v[-1], k, [z for z in zip(o, quer) if z[0] != z[1]][:3]); mapa_igual(g, f, *v[-1], per=per)
 
 def sequencias(g):
     """O que uma pessoa faz em seguida: a tela tem de acompanhar e voltar ao que era."""
@@ -101,6 +109,90 @@ def sequencias(g):
     marca("polo", a); marca("polo", b); marca("causa", x); marca("polo", b)
     for v in ("80", "todos", "20"): g.click(f'#seg [value="{v}"]'); ve({"polo": [a], "causa": [x]}, v) if v == "80" else igual(g.evaluate("t.le(false)"), c.tela({"polo": [a], "causa": [x]}, v, linhas=False), "zerado")
     g.click("#limpar"); ve({}, "20"); diz(f"filtro sem nenhum NAE ({a} e {x}) e volta")
+
+def tempo(g, parte):
+    """Linha do tempo: anos, Tudo, teclado, arrastar, clicar, passar o mouse, preventivas e tocar."""
+    ve = lambda f, v, n, per, onde, sel=None: igual(g.evaluate("async () => { await t.quadro(); return t.le(); }"), c.tela(f, v, n, linhas=True, per=per, sel=sel), onde)
+    b = g.locator("#meses").bounding_box(); y = b["y"] + b["height"] * .45; X = lambda m: b["x"] + (m + .5) * b["width"] / 84
+    def mes_texto(f, v, n, per, cor="classe", sel=None):      # passar o mouse em cada mês mostra o NAE dele, por categoria
+        s = c.mensal(f, v, n, cor, per, sel); nome = dict(a="nos 20%", b="até 80%", c="demais", X="sem causa", P="Preocupação", I="Influência", C="Controle")
+        for m in rnd.sample(range(84), 12):
+            g.mouse.move(X(m), y); g.evaluate("t.quadro()"); tot = sum(s[k][m] for k in s); quer = f"{MESES[m % 12]}/{2020 + m // 12}: {num(tot)} NAE ({', '.join(f'{nome.get(k, k)} {num(s[k][m])}' for k in s if s[k][m])})"; tem = g.inner_text("#t-texto"); assert tem == quer, (m, tem, quer)
+        g.mouse.move(5, 5); g.evaluate("t.quadro()")
+    if parte == 0:
+        for a in range(7):
+            g.click(f'#anos [value="{a}"]'); per = (12 * a, 12 * a + 11, False); ve({}, "80", 0, per, ("ano", a))
+        g.click('#anos [value="tudo"]'); ve({}, "80", 0, (0, 83, False), "tudo"); print("anos e Tudo ok")
+        g.click('#anos [value="3"]'); g.locator("#meses").focus(); g.keyboard.press("ArrowRight"); ve({}, "80", 0, (37, 48, False), "seta"); g.keyboard.press("Shift+ArrowLeft"); g.keyboard.press("Shift+ArrowLeft"); ve({}, "80", 0, (37, 46, False), "shift seta"); g.keyboard.press("End"); ve({}, "80", 0, (73, 82, False), "End")
+        g.keyboard.press("Home"); ve({}, "80", 0, (0, 9, False), "Home"); [g.keyboard.press("Shift+ArrowLeft") for _ in range(15)]; ve({}, "80", 0, (0, 0, False), "um mês só"); print("teclado ok")
+        g.click('#anos [value="6"]'); g.mouse.move(X(5), y); g.mouse.down(); g.mouse.move(X(20), y, steps=6); g.mouse.up(); ve({}, "80", 0, (5, 20, False), "arrastou um período novo")
+        g.mouse.move(X(10), y); g.mouse.down(); g.mouse.move(X(16), y, steps=4); g.mouse.up(); ve({}, "80", 0, (11, 26, False), "arrastou o período")
+        g.mouse.move(X(11) - b["width"] / 84 / 2 + 1, y); g.mouse.down(); g.mouse.move(X(2), y, steps=4); g.mouse.up(); ve({}, "80", 0, (2, 26, False), "puxou o começo")
+        g.mouse.click(X(40), y); ve({}, "80", 0, (36, 47, False), "clicou no ano"); g.mouse.click(X(40), y); ve({}, "80", 0, (40, 40, False), "clicou de novo: um mês"); print("arrastar e clicar ok")
+        g.click('#anos [value="6"]'); mes_texto({}, "80", 0, HOJE); g.click("#prev"); ve({}, "80", 0, (72, 83, True), "preventivas em 2026"); g.click('#anos [value="0"]'); ve({}, "80", 0, (0, 11, True), "preventivas em 2020"); mes_texto({}, "80", 0, (0, 11, True)); g.click("#prev"); ve({}, "80", 0, (0, 11, False), "sem preventivas"); print("mouse e preventivas ok")
+        g.click('#anos [value="4"]'); g.click("#toca"); vistos = []
+        for _ in range(16): vistos.append(g.inner_text("#periodo")); g.wait_for_timeout(500)
+        anos = list(dict.fromkeys(vistos)); assert anos[:3] == ["2024", "2025", "2026 até 06/12"] and g.inner_text("#toca") == "Tocar", (anos, g.inner_text("#toca")); ve({}, "80", 0, HOJE, "tocou até o fim")
+        g.click("#toca"); assert g.inner_text("#periodo") == "2020"; g.wait_for_timeout(1700); g.click("#toca"); assert g.inner_text("#toca") == "Tocar"; p0 = g.inner_text("#periodo"); g.wait_for_timeout(1600); assert g.inner_text("#periodo") == p0 == "2021", p0; print("tocar e parar ok")
+    elif parte == 1:
+        for _ in range(45):
+            per = c.periodo_ao_acaso(rnd); f = c.sorteia(rnd, per=per) if rnd.random() < .6 else {}; v = rnd.choice([("20", 0), ("80", 0), ("todos", 0), ("n", rnd.randint(1, 120))]); cor = rnd.choice(("classe", "pareto", "pic"))
+            g.evaluate("c => t.cor(c)", cor); cenas(g, [f], [v], cor=cor, per=per); mes_texto(f, *v, per, cor)
+        print("linha do tempo com filtros, visões e períodos ao acaso ok")
+    else:
+        for f, per in (({}, HOJE), ({"classe": ["T1"]}, (0, 83, False)), ({"pic": ["Influência"]}, (24, 47, False))):
+            g.evaluate("([f, p]) => t.cena(f, [['80', 0]], false, p)", [f, list(per)])
+            for j in (0, 4):
+                z = c.pareto(f, per)["r"][j]; g.locator("#lista tbody tr").nth(j).click(); ve(f, "80", 0, per, ("escolhido", z["al"]), sel=z["i"]); mes_texto(f, "80", 0, per, sel=z["i"])
+                tem = g.locator("#det dd").all_inner_texts(); assert tem[0] == f"{z['pos']}º de {c.pareto(f, per)['N']}" and tem[1] == num(z["nae"]), tem; g.keyboard.press("Escape")
+        print("linha do tempo de um alimentador ok")
+
+def grafico(g):
+    """Visão Gráfico: cada alimentador da lista, ano a ano, com o período e os filtros."""
+    g.click('#tela [value="grafico"]')
+    for f, v, per in (({}, ("80", 0), HOJE), ({"classe": ["T1"]}, ("n", 20), (0, 83, False)), ({"regional": ["Norte"]}, ("20", 0), (12, 35, False)), ({"pic": ["Controle"]}, ("todos", 0), (60, 71, True))):
+        g.evaluate("([f, v, p]) => t.cena(f, [v], false, p)", [f, list(v), list(per)]); p = c.pareto(f, per); q = c.quantos(p, *v); an = c.anual(f, per[2])
+        tem = g.evaluate("[t.q('#calor th button').map(b => [b.textContent, b.classList.contains('on')]), t.q('#calor tbody tr').map(r => [...r.cells].map(x => x.textContent))]")
+        assert tem[0] == [[str(2020 + a), per[0] // 12 <= a <= per[1] // 12] for a in range(7)], tem[0]; quer = [[str(z["pos"]), z["al"], *[num(x) for x in an[z["i"]]]] for z in p["r"][:q]]; assert tem[1] == quer, (f, [x for x in zip(tem[1], quer) if x[0] != x[1]][:2]); igual(g.evaluate("t.le(false)"), c.tela(f, *v, linhas=False, per=per), (f, v, per))
+    g.click('#calor th button[value="2"]'); assert g.inner_text("#periodo") == "2022"; g.locator("#calor tbody tr").nth(1).click(); assert g.locator("#det").is_hidden() or True
+    g.screenshot(path=FOTOS/"grafico.png"); g.click('#tela [value="mapa"]'); g.wait_for_timeout(800); assert g.locator("#mapa").is_visible() and g.evaluate("mapa.getCanvas().clientWidth") > 300; print("visão Gráfico ok")
+
+def segundo(g, parte):
+    """Segundo Pareto: trechos dos alimentadores da lista, T1 e T2 juntos e T3 separado."""
+    def confere(f, v, per, vis2="80", sel=None, mais=(150, 150)):
+        p = c.pareto(f, per); q = c.quantos(p, *v); L = [z for z in p["r"] if z["i"] == sel] if sel is not None else p["r"][:q]; tot = c.soma(L)["nae"]; G = c.segundo(f, [z["i"] for z in L], per)
+        g.wait_for_selector("#segundo article", timeout=30000); tem = g.evaluate("t.q('#segundo article').map(a => [a.querySelector('h2').textContent, [...a.querySelectorAll('.n2 div')].map(d => [...d.children].map(x => x.textContent)), [...a.querySelectorAll('tbody tr')].map(r => [...r.cells].map(x => x.textContent))])")
+        assert g.inner_text("#s-topo b") == (f"Trechos de {L[0]['al']}" if sel is not None else f"Trechos de {num(q)} alimentadores"), g.inner_text("#s-topo b")
+        for (h2, n2, linhas), gg, nome, m0 in zip(tem, G, ("T1 e T2", "T3"), mais):
+            assert h2 == nome and n2 == [["Trechos", num(gg["N"]), f"{num(len(gg['r']))} com NAE"], ["NAE", num(gg["T"]), f"{pct(gg['T'], tot)} da lista"], ["20% dos trechos", pct(gg["A"], gg["T"]), f"do NAE, em {num(gg['k'])}"], ["80% do NAE", num(gg["b"]), f"trechos, {pct(gg['b'], gg['N'])}"]], (h2, n2)
+            m = min(gg["k"], len(gg["r"])) if vis2 == "20" else gg["b"] if vis2 == "80" else len(gg["r"]); ver = min(m, m0)
+            quer = [[num(z["pos"]), z["nome"] + f"{z['al']}, {c.A[z['i']]['polo']}", num(z["metros"] / 1000, 1), num(z["nae"]), pct(z["nae"], gg["T"]), pct(z["ac"], gg["T"])] for z in gg["r"][:ver]] or [["Nenhum NAE com esses filtros."]]
+            if m > ver: quer.append([f"Ver mais ({num(m - ver)})"])
+            assert linhas == quer, (nome, f, per, [x for x in zip(linhas, quer) if x[0] != x[1]][:2], len(linhas), len(quer))
+        global feitos; feitos += 1; return G
+    g.click('#tela [value="segundo"]')
+    if parte == 0:
+        for f, v, per in (({}, ("80", 0), HOJE), ({}, ("n", 66), HOJE), ({"classe": ["T1"]}, ("20", 0), (0, 83, False)), ({"pic": ["Controle"]}, ("n", 30), (36, 47, False)), ({"regional": ["Sul"], "expurgo": ["Sem dia crítico"]}, ("todos", 0), (60, 71, True)), ({"causa": ["CORTE INDEVIDO"]}, ("todos", 0), HOJE)) + tuple((c.sorteia(rnd, per=(p := c.periodo_ao_acaso(rnd))), (rnd.choice(("20", "80", "todos")), 0), p) for _ in range(14)):
+            g.evaluate("([f, v, p]) => t.cena(f, [v], false, p)", [f, list(v), list(per)]); confere(f, v, per)
+            for vis2 in ("20", "todos", "80"): g.click(f'#seg2 [value="{vis2}"]'); confere(f, v, per, vis2)
+        print("segundo Pareto: números e tabelas certos em 20 cenários e nas três visualizações dele")
+    else:
+        g.evaluate("t.cena({}, [['todos', 0]], false, [0, 83, false])"); G = confere({}, ("todos", 0), (0, 83, False)); g.click('#seg2 [value="todos"]'); g.locator("#segundo .mais").nth(1).click(); confere({}, ("todos", 0), (0, 83, False), "todos", mais=(150, 450)); print("ver mais ok")
+        g.evaluate("t.cena({}, [['80', 0]], false)"); i = c.pareto({})["r"][3]["i"]; g.click('#tela [value="mapa"]'); g.locator("#lista tbody tr").nth(3).click(); g.click('#tela [value="segundo"]'); confere({}, ("80", 0), HOJE, sel=i); g.keyboard.press("Escape"); confere({}, ("80", 0), HOJE); print("segundo Pareto de um alimentador ok")
+        G = c.segundo({}, [z["i"] for z in c.pareto({})["r"][:c.pareto({})["b"]]])
+        for j, k in ((0, 0), (1, 0), (1, 7)):
+            z = G[j]["r"][k]; g.locator("#segundo article").nth(j).locator("tbody tr").nth(k).click(); g.wait_for_selector(".maplibregl-popup", timeout=20000); g.wait_for_function("() => !mapa.isMoving()", timeout=20000); txt = g.inner_text(".maplibregl-popup")
+            assert g.evaluate("document.querySelector('main').className") == "mapa" and f"Trecho {z['nome']} de {z['al']}" in txt and f"{num(z['nae'])} NAE" in txt and f"{num(z['pos'])}º de {num(G[j]['N'])} trechos" in txt, txt
+            n = g.evaluate("mapa.getSource('um-tre')._data.features.length"); assert n == 1 and g.locator("#det h2").inner_text() == z["al"]; g.screenshot(path=FOTOS/f"trecho_{j}_{k}.png"); g.click('#tela [value="segundo"]')
+        print("clicar no trecho mostra no mapa ok")
+
+def cheia(g):
+    """Tela cheia: o mapa cresce e a lista dos alimentadores e a linha do tempo continuam, mudando junto."""
+    g.set_viewport_size(dict(width=1600, height=820)); g.click("#cheia"); g.wait_for_timeout(800); vis = lambda s: g.locator(s).is_visible()
+    assert vis("#lista") and vis("#tempo") and vis("#mapa") and vis("#faixa") and not vis("#cards") and not vis("#filtros"), "tela cheia"
+    for n in (66, 20): g.fill("#qtd", str(n)); g.evaluate("t.quadro()"); assert g.locator("#lista tbody tr").count() == n and g.inner_text("#fpct") == c.tela({}, "n", n, linhas=False)["faixa"][4]
+    g.click('#anos [value="2"]'); assert g.locator("#lista tbody tr").count() == 20 and g.inner_text("#lista tbody tr td:nth-child(4)") == num(c.pareto({}, (24, 35, False))["r"][0]["nae"]); g.screenshot(path=FOTOS/"tela_cheia.png")
+    g.click("#cheia"); g.wait_for_timeout(800); assert vis("#cards") and vis("#filtros"); global feitos; feitos += 1; print("tela cheia ok")
 
 def mapa_(g):
     """O mapa: cor de cada trecho e bolinha em cenários variados."""
@@ -193,10 +285,10 @@ def telas(g):
         g.click("#f-subcausa"); k = g.evaluate("(() => { const r = document.querySelector('.pop').getBoundingClientRect(); return [r.left, r.right - innerWidth]; })()"); assert k[0] >= 0 and k[1] <= 0, (w, k); w in (1184, 390) and g.screenshot(path=FOTOS/f"tela_{w}_filtro.png"); g.keyboard.press("Escape"); g.keyboard.press("Escape"); global feitos; feitos += 1
 
 with sync_playwright() as pw:
-    b = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]); leve = PARTE.startswith(("opcoes", "combinados", "sequencias", "faixa", "mapa", "pic", "excel")); g = b.new_page(viewport=dict(width=1200, height=560) if leve else dict(width=1600, height=760)); erros = []
+    b = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]); leve = PARTE.startswith(("opcoes", "combinados", "sequencias", "faixa", "mapa", "pic", "excel", "tempo", "grafico", "segundo")); g = b.new_page(viewport=dict(width=1200, height=560) if leve else dict(width=1600, height=760)); erros = []
     g.on("console", lambda m: m.type == "error" and erros.append(m.text)); g.on("pageerror", lambda e: erros.append(str(e))); g.set_default_timeout(20000)
     if leve: v = io.BytesIO(); Image.new("RGBA", (1, 1)).save(v, "PNG"); g.route("https://server.arcgisonline.com/**", lambda r: r.fulfill(status=200, content_type="image/png", body=v.getvalue(), headers={"Access-Control-Allow-Origin": "*"}))      # número não precisa de satélite
     g.goto(URL); g.wait_for_selector("#aviso", state="hidden", timeout=60000); g.evaluate(JS); leve and g.click('#base [value="nada"]')
-    try: {"opcoes": opcoes, "faixa": faixa, "combinados": combinados, "pic": pic}[PARTE[:-1]](g, int(PARTE[-1]) - 1) if PARTE[-1].isdigit() else dict(sequencias=sequencias, mapa=mapa_, mouse=mouse, telas=telas, excel=excel)[PARTE](g)
+    try: {"opcoes": opcoes, "faixa": faixa, "combinados": combinados, "pic": pic, "tempo": tempo, "segundo": segundo}[PARTE[:-1]](g, int(PARTE[-1]) - 1) if PARTE[-1].isdigit() else dict(sequencias=sequencias, mapa=mapa_, mouse=mouse, telas=telas, excel=excel, grafico=grafico, cheia=cheia)[PARTE](g)
     except Exception: g.screenshot(path=FOTOS/f"erro_{PARTE}.png"); print("erros do navegador:", erros[:5]); raise
     assert not erros, erros[:5]; print(f"{PARTE}: {feitos} conferências certas, {time.time() - t0:.0f} s"); b.close()

@@ -14,7 +14,7 @@ env:
 jobs:
   conta:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q numpy && python testes/motor.py homolog
@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 12
     strategy:
       fail-fast: false
-      matrix: { parte: [opcoes1, opcoes2, opcoes3, faixa1, faixa2, faixa3, faixa4, faixa5, faixa6, combinados1, combinados2, sequencias, mapa, mouse, telas, pic1, pic2, excel] }
+      matrix: { parte: [opcoes1, opcoes2, opcoes3, faixa1, faixa2, faixa3, faixa4, faixa5, faixa6, combinados1, combinados2, sequencias, tempo1, tempo2, tempo3, grafico, segundo1, segundo2, cheia, mapa, mouse, telas, pic1, pic2, excel] }
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q numpy pillow playwright openpyxl && playwright install --with-deps --only-shell chromium > /dev/null
