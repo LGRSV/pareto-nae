@@ -3,13 +3,14 @@ const V = document.currentScript.src.split('?')[1] || '';
 const $ = s => document.querySelector(s), esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), limpo = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const [N0, N2, N4] = [0, 2, 4].map(d => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }).format);
 const pct = (a, b) => N2(b ? 100 * a / b : 0) + '%', dec = n => n && n < .1 ? N4(n) : N2(n);
-const NOMES = { regional: 'Regional', polo: 'Polo', classe: 'Classe', causa: 'Causa', subcausa: 'Subcausa', recorte: 'Recorte', expurgo: 'Expurgo' };
-const CLASSE = { T1: '#3b82f6', T2: '#22c55e', T3: '#facc15' }, COR = { a: '#f08a5d', b: '#facc15', c: '#c3ccd2', z: '#8b959c' };
+const NOMES = { regional: 'Regional', polo: 'Polo', classe: 'Classe', pic: 'PIC', causa: 'Causa', subcausa: 'Subcausa', recorte: 'Recorte', expurgo: 'Expurgo' };
+const CLASSE = { T1: '#3b82f6', T2: '#22c55e', T3: '#facc15' }, CIRC = { P: '#b794ff', I: '#2dd4ee', C: '#ff7a90', X: '#94a3b8' }, COR = { a: '#f08a5d', b: '#facc15', c: '#c3ccd2', z: '#8b959c' };
 const CIDADES = [['Palmas', -48.33, -10.18], ['Araguaína', -48.21, -7.19], ['Gurupi', -49.07, -11.73], ['Porto Nacional', -48.41, -10.70], ['Paraíso', -48.88, -10.17], ['Guaraí', -48.51, -8.83], ['Dianópolis', -46.82, -11.62], ['Augustinópolis', -47.89, -5.47]];
 const est = { vis: '80', n: 10, cor: 'classe', base: 'sat', sel: null, busca: '' }, F = {};
 let als, linhas, valores, geo, tracos, caixas, mapa, pronto = false, quadro = 0, area = '';
 let p, T, porAl;      // do filtro: o Pareto, os totais e cada alimentador
 let q, L;             // da lista: quantos alimentadores e as somas deles
+const maior = (x, cs) => Object.keys(cs).reduce((a, b) => x[b] > x[a] ? b : a);      // T1, T2 ou T3, ou o círculo do PIC, com mais NAE no alimentador
 const grupo = x => !x.nae ? 'z' : x.em20 ? 'a' : x.em80 ? 'b' : 'c', naLista = () => new Set(p.r.slice(0, q).map(x => x.i));
 
 // Tudo na tela sai daqui: mudou filtro, chama filtra(); mudou visualização, quantidade ou seleção, chama mostra().
@@ -23,40 +24,63 @@ function mostra() { q = quantos(p, est.vis, est.n); L = soma(p.r.slice(0, q)); n
 const logo = () => { quadro ||= requestAnimationFrame(() => { quadro = 0; mostra(); }); };
 
 function numeros() {
-  const c = (nome, v, sub, cor) => `<div><span${cor ? ` style="color:${cor}"` : ''}>${nome}</span><b>${v}</b><small>${sub}</small></div>`;
-  $('#cards').innerHTML = c('Alimentadores', N0(q), `${pct(q, p.N)} de ${N0(p.N)}`) + [['NAE', 'nae'], ['T1', 'T1', CLASSE.T1], ['T2', 'T2', CLASSE.T2], ['T3', 'T3', CLASSE.T3]].map(([n, k, cor]) => c(n, N0(L[k]), `${pct(L[k], T[k])} de ${N0(T[k])}`, cor)).join('') +
+  const c = (nome, v, sub, cor) => `<div${cor ? ` class="k"` : ''}><span${cor ? ` style="color:${cor}"` : ''}>${nome}</span><b>${v}</b><small>${sub}</small></div>`, visaoPic = est.cor === 'pic';
+  const k = visaoPic ? Object.keys(PIC).filter(k => k !== 'X' || T.X) : Object.keys(CLASSE); $('#cards').className = 'k' + k.length;
+  $('#cards').innerHTML = c('Alimentadores', N0(q), `${pct(q, p.N)} de ${N0(p.N)}`) + c('NAE', N0(L.nae), `${pct(L.nae, T.nae)} de ${N0(T.nae)}`) +
+    k.map(k => visaoPic ? c(k === 'X' ? '<i>Sem causa</i><u>?</u>' : `${k}<i>${PIC[k].slice(1)}</i>`, N0(L[k]), pct(L[k], L.nae) + ' do NAE', CIRC[k]) : c(k, N0(L[k]), `${pct(L[k], T[k])} de ${N0(T[k])}`, CLASSE[k])).join('') +
     [['DEC (h)', 'dec'], ['FEC', 'fec']].map(([n, k]) => c(n, dec(L[k]), `${pct(L[k], T[k])} de ${dec(T[k])}`)).join('');
   const alvo = { 20: [p.k, pct(p.A, p.T) + ' do NAE'], 80: [p.b, N0(p.b) + ' AL'], todos: [p.N, N0(p.N) + ' AL'] };
   for (const b of $('#seg').children) { const [n, t] = alvo[b.value]; b.lastChild.textContent = t; b.setAttribute('aria-pressed', est.vis === b.value || est.vis === 'n' && q === n); }
 }
 function faixa() {
   const r = $('#faixa'), c = $('#qtd');
-  r.disabled = c.disabled = !p.T; r.max = c.max = Math.max(1, p.N); r.value = q; if (document.activeElement !== c || est.vis !== 'n') c.value = q;
+  r.disabled = c.disabled = $('#xls').disabled = !p.T; r.max = c.max = Math.max(1, p.N); r.value = q; if (document.activeElement !== c || est.vis !== 'n') c.value = q;
   r.style.setProperty('--p', (p.N > 1 ? 100 * Math.max(0, q - 1) / (p.N - 1) : 100) + '%');
   $('#de').textContent = '/ ' + N0(p.N); $('#fpct').textContent = pct(L.nae, T.nae);
 }
 function lista() {
   const b = limpo(est.busca.trim()), r = b ? p.r.filter(x => limpo(`${x.al} ${als[x.i].se} ${als[x.i].municipio}`).includes(b)) : p.r.slice(0, q);
-  $('tbody').innerHTML = r.map(x => `<tr data-i="${x.i}" class="${x.i === est.sel ? 'sel ' : ''}${x.pos > q ? 'fora' : ''}"><td style="color:${COR[grupo(x)]}">${x.pos}</td><td><button>${esc(x.al)}</button><small>${esc(als[x.i].se)}, ${esc(als[x.i].polo)}</small></td><td>${N0(x.nae)}</td><td>${pct(x.nae, p.T)}</td><td>${pct(x.ac, p.T)}</td></tr>`).join('') ||
+  $('tbody').innerHTML = r.map(x => `<tr data-i="${x.i}" class="${x.i === est.sel ? 'sel ' : ''}${x.pos > q ? 'fora' : ''}"><td style="color:${COR[grupo(x)]}">${x.pos}</td><td><button>${esc(x.al)}</button><small>${esc(als[x.i].se)}, ${esc(als[x.i].polo)}</small>${est.cor === 'pic' ? barra(x, CIRC) : ''}</td><td>${N0(x.nae)}</td><td>${pct(x.nae, p.T)}</td><td>${pct(x.ac, p.T)}</td></tr>`).join('') ||
     `<tr><td colspan="5" class="vazio">${b ? 'Nenhum alimentador encontrado.' : 'Nenhum NAE com esses filtros.'}</td></tr>`;
 }
+const barra = (x, cs) => `<div class="barra">${Object.keys(cs).map(c => x[c] ? `<i style="width:${(100 * x[c] / x.nae).toFixed(2)}%;background:${cs[c]}"></i>` : '').join('')}</div>`;
 function curva() {
   const s = $('#curva'), w = s.clientWidth, h = 130, b = 106, t = 25, n = p.N, m = p.r[0]?.nae || 1, X = j => j * w / n, Y = v => b - (b - t) * v;
   if (!n || !w) { s.innerHTML = ''; return; }
   const marca = (k, cor) => { const x = X(k), fim = x > w - 70; return `<line x1="${x}" x2="${x}" y1="${t - 4}" y2="${b}" stroke="${cor}" stroke-dasharray="3 3"/><text x="${fim ? x - 5 : x + 5}" y="${h - 6}" text-anchor="${fim ? 'end' : 'start'}">${k} AL</text>`; };
-  s.innerHTML = p.r.map((x, j) => { const y = Y(x.nae / m); return `<rect x="${X(j).toFixed(2)}" y="${y.toFixed(1)}" width="${Math.max(w / n - .2, .6).toFixed(2)}" height="${(b - y).toFixed(1)}" fill="${COR[grupo(x)]}" opacity="${j < q ? 1 : .3}"/>`; }).join('') +
+  const coluna = (j, de, ate, cor) => `<rect x="${X(j).toFixed(2)}" y="${Y(ate / m).toFixed(1)}" width="${Math.max(w / n - .2, .6).toFixed(2)}" height="${((ate - de) / m * (b - t)).toFixed(1)}" fill="${cor}" opacity="${j < q ? 1 : .3}"/>`;
+  s.innerHTML = p.r.map((x, j) => { if (est.cor !== 'pic') return coluna(j, 0, x.nae, COR[grupo(x)]); let de = 0; return ['C', 'I', 'P', 'X'].map(k => x[k] ? coluna(j, de, de += x[k], CIRC[k]) : '').join(''); }).join('') +
     `<path fill="none" stroke="#eef1f2" stroke-width="2" d="M0 ${b}${p.r.map((x, j) => `L${X(j + 1).toFixed(1)} ${Y(p.T ? x.ac / p.T : 0).toFixed(1)}`).join('')}"/><text x="${w}" y="12" text-anchor="end">NAE acumulado</text>` +
     marca(p.k, COR.a) + (p.b && Math.abs(X(p.b) - X(p.k)) > 60 ? marca(p.b, COR.b) : '') + (q ? `<circle cx="${Math.min(w - 7, X(q)).toFixed(1)}" cy="${Y(p.T ? L.nae / p.T : 0).toFixed(1)}" r="5" fill="#fff" stroke="${COR.a}" stroke-width="3"/>` : '');
 }
 function detalhe() {
   const d = $('#det'), x = porAl.get(est.sel); d.hidden = !x; if (!x) return;
-  const a = als[x.i], ca = {}, passa = passaLinha(F, valores);
-  for (const l of linhas) if (l[0] === x.i && passa(l)) { const k = valores.causa[l[2]]; ca[k] = (ca[k] || 0) + l[6]; }
+  const a = als[x.i], ca = {}, passa = passaLinha(F, valores), visaoPic = est.cor === 'pic';      // na visão PIC, subcausa com a cor do círculo
+  for (const l of linhas) if (l[0] === x.i && passa(l)) { const k = visaoPic ? 'PICX'[l[9]] + valores.subcausa[l[3]] : valores.causa[l[2]]; ca[k] = (ca[k] || 0) + l[6]; }
+  const partes = cs => barra(x, cs) + `<div class="cl">${Object.keys(cs).filter(c => c !== 'X' || x.X).map(c => `<span style="color:${cs[c]}">${c === 'X' ? '?' : c} <b>${N0(x[c])}</b></span>`).join('')}</div>`;
   d.innerHTML = `<button id="fecha" aria-label="Fechar">×</button><h2>${esc(x.al)}</h2><p>${esc(a.se)}, ${esc(a.municipio)}<br>Regional ${esc(a.regional)}, polo ${esc(a.polo)}</p>
    <dl><dt>Posição</dt><dd>${x.pos}º de ${p.N}</dd><dt>NAE</dt><dd>${N0(x.nae)}</dd><dt>% do NAE</dt><dd>${pct(x.nae, p.T)}</dd><dt>% acumulado</dt><dd>${pct(x.ac, p.T)}</dd><dt>DEC (h)</dt><dd>${dec(x.dec)}</dd><dt>FEC</dt><dd>${dec(x.fec)}</dd></dl>
-   <div class="barra">${Object.keys(CLASSE).map(c => `<i style="width:${x.nae ? 100 * x[c] / x.nae : 0}%;background:${CLASSE[c]}"></i>`).join('')}</div>
-   <div class="cl">${Object.keys(CLASSE).map(c => `<span style="color:${CLASSE[c]}">${c} <b>${N0(x[c])}</b></span>`).join('')}</div>
-   ${x.nae ? '<h3>Maiores causas</h3>' : ''}<div class="cau">${Object.entries(ca).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `<span>${esc(k)}</span><span class="n">${N0(n)}</span>`).join('')}</div>`;
+   ${partes(CLASSE)}${partes(CIRC)}
+   ${x.nae ? `<h3>Maiores ${visaoPic ? 'subcausas' : 'causas'}</h3>` : ''}<div class="cau">${Object.entries(ca).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `<span>${visaoPic ? `<i style="background:${CIRC[k[0]]}"></i>${esc(k.slice(1))}` : esc(k)}</span><span class="n">${N0(n)}</span>`).join('')}</div>`;
+}
+
+// ---------------------------------------------------------------- Excel da seleção
+let modelo;
+const traz = src => new Promise((ok, erro) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => erro(Error(src)); document.head.append(s); });
+async function excel() {
+  const b = $('#xls'), rotulo = b.innerHTML; b.disabled = true; b.textContent = 'Gerando…';
+  try {
+    if (!modelo) [modelo] = await Promise.all([fetch(`modelo_excel.json?${V}`).then(r => r.ok ? r.json() : Promise.reject(Error('modelo'))), traz('https://unpkg.com/fflate@0.8.2/umd/index.js')]);
+    await new Promise(r => setTimeout(r, 30));
+    const f = Object.keys(NOMES).filter(c => F[c].size).map(c => [NOMES[c], [...F[c]].join(', ')]), semNae = q - p.r.slice(0, q).filter(x => x.nae).length, hoje = new Date().toLocaleDateString('pt-BR').replaceAll('/', '-');
+    const selecao = `${N0(q)} de ${N0(p.N)} alimentadores, do maior NAE para o menor${semNae ? ` (${semNae} sem NAE)` : ''}: ${N0(L.nae)} de ${N0(T.nae)} NAE, ${pct(L.nae, T.nae)}. Período: ${valores.periodo}.`;
+    const partes = montaExcel(modelo, als, linhas, valores, F, p, q, selecao, f.length ? 'Filtros: ' + f.map(([c, v]) => `${c}: ${v}`).join('; ') : 'Sem filtros');
+    const zip = fflate.zipSync(Object.fromEntries(Object.entries(partes).map(([k, t]) => [k, fflate.strToU8(t)])), { level: 6 }), curto = f.map(x => x[1]).join(', ');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([zip], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = `Pareto NAE - ${curto ? (curto.length > 50 ? 'filtrado' : curto.replace(/[\\/:*?"<>|]/g, '-')) + ' - ' : ''}${q} maiores - ${hoje}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+    b.innerHTML = rotulo;
+  } catch (e) { console.error(e); b.textContent = 'Não gerou. Tentar de novo'; }
+  b.disabled = !p.T;
 }
 
 // ---------------------------------------------------------------- filtros
@@ -70,7 +94,7 @@ function filtros() {
 function fechaPop() { const d = $('.pop'); if (d) { d.parentNode.firstChild.setAttribute('aria-expanded', 'false'); d.remove(); } }
 function abrePop(c) {
   const b = $('#f-' + c), aberto = b.nextSibling; fechaPop(); if (aberto) return;
-  const o = [...contagem(als, linhas, valores, F, c, naLista())].sort(c.endsWith('causa') ? (a, b) => b[1][1] - a[1][1] || (a[0] < b[0] ? -1 : 1) : (a, b) => a[0].localeCompare(b[0], 'pt'));
+  const o = [...contagem(als, linhas, valores, F, c, naLista())].sort(c === 'pic' ? (a, b) => valores.pic.indexOf(a[0]) - valores.pic.indexOf(b[0]) : c.endsWith('causa') ? (a, b) => b[1][1] - a[1][1] || (a[0] < b[0] ? -1 : 1) : (a, b) => a[0].localeCompare(b[0], 'pt'));
   const d = document.createElement('div'); d.className = 'pop'; d.dataset.c = c;
   d.innerHTML = (o.length > 10 ? `<input type="search" id="q-${c}" placeholder="Buscar" aria-label="Buscar ${NOMES[c]}">` : '') + '<div class="cab"><span>NAE</span><span>Na lista</span><span>Total</span></div><div class="ops">' +
     o.map(([v, n]) => `<label><input type="checkbox" value="${esc(v)}" ${F[c].has(v) ? 'checked' : ''}><span>${esc(v)}</span><span>${N0(n[0])}</span><span>${N0(n[1])}</span></label>`).join('') + '</div>';
@@ -85,26 +109,27 @@ function abrePop(c) {
 // ---------------------------------------------------------------- mapa
 const trecho = ([i, c, l], id) => ({ type: 'Feature', id, properties: { i, c }, geometry: { type: 'MultiLineString', coordinates: l } });
 const solta = (fonte, i) => { if (solta[fonte] !== i) { solta[fonte] = i; mapa.getSource(fonte).setData({ type: 'FeatureCollection', features: i === null ? [] : geo.filter(g => g[0] === i).map(trecho) }); } };
-const aceso = [], bolas = [];
+const aceso = [], bolas = [], CORCLASSE = ['match', ['get', 'c'], 'T1', CLASSE.T1, 'T2', CLASSE.T2, CLASSE.T3];
 function pinta() {
   for (const k of ['cor', 'base']) for (const b of $('#' + k).children) b.setAttribute('aria-pressed', b.value === est[k]);
-  const g = { a: 0, b: 0, c: 0, z: 0 }; for (const x of p.r.slice(0, q)) g[grupo(x)]++;
-  $('#leg').innerHTML = (est.cor === 'classe' ? Object.entries(CLASSE).map(([c, k]) => [k, c]) : [[COR.a, 'Nos 20%', g.a], [COR.b, 'Até 80%', g.b], [COR.c, 'Demais', g.c]]).concat([[COR.z, 'Sem NAE', g.z], [COR.z, 'Fora da lista', als.length - q]])
+  const g = { a: 0, b: 0, c: 0, z: 0, P: 0, I: 0, C: 0, X: 0 }; for (const x of p.r.slice(0, q)) { g[grupo(x)]++; if (x.nae) g[maior(x, CIRC)]++; }
+  $('#leg').innerHTML = (est.cor === 'classe' ? Object.entries(CLASSE).map(([c, k]) => [k, c]) : est.cor === 'pic' ? Object.entries(PIC).map(([c, t]) => [CIRC[c], t, g[c]]) : [[COR.a, 'Nos 20%', g.a], [COR.b, 'Até 80%', g.b], [COR.c, 'Demais', g.c]]).concat([[COR.z, 'Sem NAE', g.z], [COR.z, 'Fora da lista', als.length - q]])
     .filter(l => l[2] !== 0).map(([k, t, n]) => `<span><i style="background:${k}"></i>${t}${n ? ` <b>${N0(n)}</b>` : ''}</span>`).join('');
   if (!pronto) return;
   // aceso = alimentador na lista e com NAE naquela classe; muda só a cor do trecho, sem refazer o mapa
-  const brilho = i => est.sel === null || est.sel === i ? 1 : .35, maior = x => ['T1', 'T2', 'T3'].sort((a, b) => x[b] - x[a])[0];
+  const brilho = i => est.sel === null || est.sel === i ? 1 : .35, cor1 = x => est.cor === 'pareto' ? COR[grupo(x)] : est.cor === 'pic' ? CIRC[maior(x, CIRC)] : CLASSE[maior(x, CLASSE)];
   geo.forEach(([i, c], id) => {
     const x = porAl.get(i), on = x && x.pos <= q && x.nae && (x[c] || !tracos[i].some(k => x[k]));
-    const cor = !on ? '' : est.cor === 'pareto' ? COR[grupo(x)] : CLASSE[x[c] ? c : maior(x)], op = on ? brilho(i) : 0;
+    const cor = !on ? '' : est.cor === 'classe' && x[c] ? CLASSE[c] : cor1(x), op = on ? brilho(i) : 0;
     if (aceso[id] !== cor + op) { aceso[id] = cor + op; mapa.setFeatureState({ source: 'al', id }, { cor: cor || COR.z, op }); }
   });
   // bolinha do alimentador que é pequeno demais para o zoom: cor da classe com mais NAE, tamanho pelo NAE
   als.forEach((_, i) => {
-    const x = porAl.get(i), on = x && x.pos <= q && x.nae, cor = !on ? '' : est.cor === 'pareto' ? COR[grupo(x)] : CLASSE[maior(x)], op = on ? brilho(i) : 0, r = on ? +(3.5 + 5.5 * Math.sqrt(x.nae / p.r[0].nae)).toFixed(2) : 0;
+    const x = porAl.get(i), on = x && x.pos <= q && x.nae, cor = !on ? '' : cor1(x), op = on ? brilho(i) : 0, r = on ? +(3.5 + 5.5 * Math.sqrt(x.nae / p.r[0].nae)).toFixed(2) : 0;
     if (bolas[i] !== cor + op + r) { bolas[i] = cor + op + r; mapa.setFeatureState({ source: 'pt', id: i }, { cor: cor || COR.z, op, r }); }
   });
   solta('um-sel', est.sel);
+  const x = porAl.get(est.sel), corSel = est.cor === 'classe' || !x || !x.nae ? CORCLASSE : cor1(x); if (corSel !== pinta.sel) { pinta.sel = corSel; mapa.setPaintProperty('sel', 'line-color', corSel); }
   for (const b of ['sat', 'rua']) mapa.setLayoutProperty(b, 'visibility', est.base === b ? 'visible' : 'none');
   mapa.setLayoutProperty('uf-f', 'visibility', est.base === 'nada' ? 'visible' : 'none');
 }
@@ -131,7 +156,7 @@ function montaMapa(contorno, ses) {
   mapa.touchZoomRotate.disableRotation(); mapa.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   // espessura por classe em cada zoom, as mesmas do ARGOS 2.1
   const esp = (t1, t2, t3, mais = 0) => ['interpolate', ['linear'], ['zoom'], ...[5, 9, 14, 19].flatMap((z, k) => [z, ['match', ['get', 'c'], 'T1', t1[k] + mais, 'T2', t2[k] + mais, t3[k] + mais]])];
-  const T1 = [1.7, 2.9, 4.6, 9], T2 = [1.2, 2.3, 4, 8], T3 = [.7, 1.3, 3, 7], op = ['number', ['feature-state', 'op'], 0], corClasse = ['match', ['get', 'c'], 'T1', CLASSE.T1, 'T2', CLASSE.T2, CLASSE.T3];
+  const T1 = [1.7, 2.9, 4.6, 9], T2 = [1.2, 2.3, 4, 8], T3 = [.7, 1.3, 3, 7], op = ['number', ['feature-state', 'op'], 0];
   const linha = (id, cor, w, paint = {}, source = 'al') => ({ id, type: 'line', source, layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['match', ['get', 'c'], 'T1', 3, 'T2', 2, 1] }, paint: { 'line-color': cor, 'line-width': w, ...paint } });
   mapa.once('style.load', () => {
     const fonte = (id, features, mais) => mapa.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features }, ...mais });
@@ -151,7 +176,7 @@ function montaMapa(contorno, ses) {
     [{ id: 'uf-f', type: 'fill', source: 'uf', layout: { visibility: 'none' }, paint: { 'fill-color': '#151b1f' } }, { id: 'uf-l', type: 'line', source: 'uf', paint: { 'line-color': '#fff', 'line-width': 1.4, 'line-opacity': .75 } },
       linha('fora', COR.z, esp([.9, 1.4, 2.6, 5], [.7, 1.2, 2.4, 5], [.5, 1, 2.2, 5]), { 'line-opacity': ['case', ['>', op, 0], 0, .45] }),
       linha('borda', '#0b0e10', esp([2.6, 4.7, 7.6, 13], [2, 4, 7, 12], [1.4, 2.6, 5, 10]), { 'line-opacity': op }), linha('al', ['to-color', ['feature-state', 'cor'], COR.z], esp(T1, T2, T3), { 'line-opacity': op }),
-      linha('sel-borda', '#fff', esp(T1, T2, T3, 3), {}, 'um-sel'), linha('sel', corClasse, esp(T1, T2, T3, .6), {}, 'um-sel'), linha('hov', COR.a, esp(T1, T2, T3, 1.5), {}, 'um-hov'),
+      linha('sel-borda', '#fff', esp(T1, T2, T3, 3), {}, 'um-sel'), linha('sel', CORCLASSE, esp(T1, T2, T3, .6), {}, 'um-sel'), linha('hov', COR.a, esp(T1, T2, T3, 1.5), {}, 'um-hov'),
       { id: 'pt', type: 'circle', source: 'pt', filter: ['<', ['zoom'], ['get', 'z']], paint: { 'circle-radius': ['number', ['feature-state', 'r'], 0], 'circle-color': ['to-color', ['feature-state', 'cor'], COR.z], 'circle-opacity': op, 'circle-stroke-color': '#0b0e10', 'circle-stroke-width': 1.5, 'circle-stroke-opacity': op } },
       { id: 'se', type: 'symbol', source: 'se', minzoom: 7, layout: { 'icon-image': 'subestação', 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
       { id: 'cid', type: 'symbol', source: 'cid', maxzoom: 9, layout: { 'icon-image': ['get', 't'], 'icon-padding': 4, 'icon-anchor': 'bottom', 'icon-offset': [0, -9] } },
@@ -185,8 +210,9 @@ function montaMapa(contorno, ses) {
 }
 
 async function inicia() {
-  const nomes = ['alimentadores', 'nae', 'valores', 'geometria', 'contorno', 'subestacoes']; let feitos = 0, contorno, ses;
-  [als, linhas, valores, geo, contorno, ses] = await Promise.all(nomes.map(async n => { const r = await fetch(`${n}.json?${V}`); if (!r.ok) throw Error(n); const d = await r.json(); $('#aviso').textContent = `Carregando o mapa… ${++feitos} de ${nomes.length}`; return d; }));
+  const nomes = ['alimentadores', 'nae', 'valores', 'geometria', 'contorno', 'subestacoes', 'pic']; let feitos = 0, contorno, ses, pic;
+  [als, linhas, valores, geo, contorno, ses, pic] = await Promise.all(nomes.map(async n => { const r = await fetch(`${n}.json?${V}`); if (!r.ok) throw Error(n); const d = await r.json(); $('#aviso').textContent = `Carregando o mapa… ${++feitos} de ${nomes.length}`; return d; }));
+  marcaPic(linhas, valores, pic);
   tracos = als.map(() => []); caixas = als.map(() => [180, 90, -180, -90, 0, 0, 0]);      // caixa e centro de cada alimentador
   for (const [i, c, l] of geo) { tracos[i].push(c); const b = caixas[i]; for (const q of l) for (const [x, y] of q) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); b[4] += x; b[5] += y; b[6]++; } }
   for (const b of caixas) { b[4] /= b[6]; b[5] /= b[6]; }
@@ -197,9 +223,9 @@ async function inicia() {
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.f')) fechaPop(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('.pop')) fechaPop(); else if (est.sel !== null) escolhe(null); } });
   $('#seg').onclick = e => { const b = e.target.closest('button'); if (b) { est.vis = b.value; mostra(); $('#lista').scrollTop = 0; } };
-  for (const k of ['cor', 'base']) $('#' + k).onclick = e => { const b = e.target.closest('button'); if (b) { est[k] = b.value; pinta(); } };
+  for (const k of ['cor', 'base']) $('#' + k).onclick = e => { const b = e.target.closest('button'); if (b) { est[k] = b.value; mostra(); } };
   $('#faixa').oninput = $('#qtd').oninput = e => { const n = Math.round(+e.target.value); if (n >= 1) { est.vis = 'n'; est.n = n; logo(); } };
-  $('#qtd').onblur = faixa;
+  $('#qtd').onblur = faixa; $('#xls').onclick = excel;
   $('#busca').oninput = e => { est.busca = e.target.value; lista(); };
   $('tbody').onclick = e => { const i = e.target.closest('tr')?.dataset.i; if (i) escolhe(+i === est.sel ? null : +i, true); };
   $('#det').onclick = e => { if (e.target.id === 'fecha') escolhe(null); };
