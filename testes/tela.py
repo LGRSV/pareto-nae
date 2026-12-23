@@ -19,7 +19,7 @@ JS = """window.t = {
  async vista(v, n) { if (v === 'n') { t.poe(n); await t.quadro(); } else t.q('#seg button').find(b => b.value === v).click(); },
  async cena(f, vistas, linhas) { const l = document.querySelector('#limpar'); if (!l.disabled) l.click(); const pops = []; for (const c in f) { const [falta, o] = t.filtro(c, f[c]); if (falta.length) return { falta: [c, falta] }; pops.push(o); }
    const r = []; for (const [v, n] of vistas) { await t.vista(v, n); r.push(t.le(linhas)); } return { r, pops }; },
- mapa: n => Array.from({ length: n }, (_, id) => { const s = mapa.getFeatureState({ source: 'al', id }); return [s.cor, s.op]; })
+ mapa: (n, m) => [Array.from({ length: n }, (_, id) => { const s = mapa.getFeatureState({ source: 'al', id }); return [s.cor, s.op]; }), Array.from({ length: m }, (_, id) => { const s = mapa.getFeatureState({ source: 'pt', id }); return [s.cor, s.op, s.r]; })]
 }"""
 def igual(tem, quer, onde):
     global feitos; feitos += 1
@@ -30,9 +30,9 @@ def cenas(g, F, vistas, linhas=True):
     for f in F:
         x = g.evaluate("([f, v, l]) => t.cena(f, v, l)", [f, vistas, linhas]); assert "r" in x, (f, x)
         for (v, n), r in zip(vistas, x["r"]): igual(r, c.tela(f, v, n, linhas=linhas), (f, v, n))
-def mapa_igual(g, f, vis, n=10, cor="classe", sel=False):
-    global feitos; feitos += 1; a, b = g.evaluate("n => t.mapa(n)", len(c.G)), c.mapa(f, vis, n, cor, sel)
-    ruim = [(c.A[i]["al"], k, x, y) for (i, k), x, y in zip(c.G, a, b) if x != y]; assert not ruim, (f, vis, n, cor, len(ruim), ruim[:3])
+def mapa_igual(g, f, vis, n=10, cor="classe", sel=None):
+    global feitos; feitos += 1; (a, pa), (b, pb) = g.evaluate("([n, m]) => t.mapa(n, m)", [len(c.G), len(c.A)]), c.mapa(f, vis, n, cor, sel)
+    ruim = [(c.A[i]["al"], k, x, y) for (i, k), x, y in zip(c.G, a, b) if x != y] + [(z["al"], "bolinha", x, y) for z, x, y in zip(c.A, pa, pb) if x != y]; assert not ruim, (f, vis, n, cor, len(ruim), ruim[:3])
 
 def opcoes(g, parte):
     """Cada opção de cada filtro, sozinha, nas três visualizações e com 10 na faixa."""
@@ -88,8 +88,8 @@ def sequencias(g):
     def ficha(f, i):
         p = c.pareto(f); z = next(z for z in p["r"] if z["i"] == i); quer = [f"{z['pos']}º de {p['N']}", num(z["nae"]), pct(z["nae"], p["T"]), pct(z["ac"], p["T"]), dec(z["dec"]), dec(z["fec"])]; tem = g.locator("#det dd").all_inner_texts(); assert tem == quer, (f, tem, quer)
         assert g.locator("#det .cl b").all_inner_texts() == [num(z[k]) for k in CLASSE]
-    g.click('#seg [value="80"]'); g.locator("tbody tr").nth(2).click(); i = c.pareto({})["r"][2]["i"]; ficha({}, i); mapa_igual(g, {}, "80", sel=True); marca("classe", "T1"); ficha({"classe": ["T1"]}, i); mapa_igual(g, {"classe": ["T1"]}, "80", sel=True)
-    g.fill("#qtd", "2"); g.wait_for_timeout(80); ficha({"classe": ["T1"]}, i); mapa_igual(g, {"classe": ["T1"]}, "n", 2, sel=True); outra = next(r for r in ("Norte", "Sul", "Centro") if r != c.A[i]["regional"]); marca("regional", outra); assert g.locator("#det").is_hidden(); g.click("#limpar"); diz("quadro do alimentador acompanha filtro e faixa, e fecha quando ele sai do filtro")
+    g.click('#seg [value="80"]'); g.locator("tbody tr").nth(2).click(); i = c.pareto({})["r"][2]["i"]; ficha({}, i); mapa_igual(g, {}, "80", sel=i); marca("classe", "T1"); ficha({"classe": ["T1"]}, i); mapa_igual(g, {"classe": ["T1"]}, "80", sel=i)
+    g.fill("#qtd", "2"); g.wait_for_timeout(80); ficha({"classe": ["T1"]}, i); mapa_igual(g, {"classe": ["T1"]}, "n", 2, sel=i); outra = next(r for r in ("Norte", "Sul", "Centro") if r != c.A[i]["regional"]); marca("regional", outra); assert g.locator("#det").is_hidden(); g.click("#limpar"); diz("quadro do alimentador acompanha filtro e faixa, e fecha quando ele sai do filtro")
     g.locator("tbody tr").nth(0).click(); assert g.locator("#det").is_visible(); g.keyboard.press("Escape"); assert g.locator("#det").is_hidden(); g.locator("tbody tr").nth(0).click(); g.click("#fecha"); assert g.locator("#det").is_hidden(); mapa_igual(g, {}, "n", 2); diz("fecha com Esc e com o x")
     g.fill("#qtd", "10"); g.fill("#busca", "paraiso"); g.wait_for_timeout(80); t = g.locator("tbody tr"); quer = [z for z in c.pareto({})["r"] if "paraíso" in f"{c.A[z['i']]['se']} {c.A[z['i']]['municipio']}".lower()]; assert t.count() == len(quer) and g.locator("tbody tr.fora").count() == sum(z["pos"] > 10 for z in quer), t.count()
     g.fill("#busca", "zzz"); assert "Nenhum alimentador" in g.inner_text("tbody"); g.fill("#busca", ""); ve({}, "n", 10); diz("busca acha também quem está fora da lista")
@@ -114,6 +114,12 @@ def mapa_(g):
     g.click('#base [value="nada"]'); g.click('#cor [value="classe"]'); cores("classe", ("T1", "T2", "T3"), ("top",)); g.evaluate("t.cena({classe: ['T1']}, [['todos', 0]], false)"); cores("so_T1", ("T1",), ("T2", "T3", "top")); g.evaluate("t.cena({classe: ['T1']}, [['n', 15]], false)"); cores("T1_15_maiores", ("T1",), ("T2", "T3", "top"))
     g.evaluate("t.cena({}, [['todos', 0]], false)"); g.click('#cor [value="pareto"]'); cores("pareto", ("top", "T3", "demais"), ("T1", "T2")); g.click('#seg [value="20"]'); cores("pareto_20", ("top",), ("T1", "T2", "T3")); g.click('#cor [value="classe"]')
     for b in ("rua", "sat"): sat.clear(); g.click(f'#base [value="{b}"]'); g.wait_for_timeout(3500); g.screenshot(path=FOTOS/f"mapa_{b}.png"); print("fundo", b, len(sat), "imagens", set(sat)); assert set(sat) <= {200} and (sat or b == "sat")
+    # regional e polo levam o mapa até a área; limpar volta ao estado
+    para = lambda: (g.wait_for_timeout(300), g.wait_for_function("() => !mapa.isMoving()", timeout=30000), g.wait_for_timeout(200)); para(); z0 = g.evaluate("mapa.getZoom()"); geo = json.loads((RAIZ/"homolog/geometria.json").read_text(encoding="utf-8"))
+    for f in ({"polo": ["Palmas"]}, {"regional": ["Norte"]}, {"polo": ["Dianópolis"], "classe": ["T1"]}):
+        g.evaluate("f => t.cena(f, [['80', 0]], false)", f); para(); P = [q for i, _, L in geo if c.dentro(f, c.A[i]) for l in L for q in l]; r = g.evaluate("(() => { const b = mapa.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth(), mapa.getZoom()]; })()")
+        cx = [min(q[0] for q in P), min(q[1] for q in P), max(q[0] for q in P), max(q[1] for q in P)]; assert r[0] <= cx[0] and r[1] <= cx[1] and r[2] >= cx[2] and r[3] >= cx[3] and r[4] > z0 + .3, (f, cx, r, z0); g.screenshot(path=FOTOS/f"mapa_{list(f.values())[0][0]}.png")
+    g.evaluate("t.cena({}, [['todos', 0]], false)"); para(); assert abs(g.evaluate("mapa.getZoom()") - z0) < .05; print("zoom vai até a área filtrada e volta")
     # roda do mouse com o Windows em 1 linha por giro (33 px, 120 por dente): cada giro anda um nível
     b = g.locator("#mapa").bounding_box(); X, Y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2; z = g.evaluate("mapa.getZoom()")
     for s, alvo in ((1, z + 1), (1, z + 2), (-1, z + 1)):
@@ -121,7 +127,7 @@ def mapa_(g):
         g.wait_for_function("z => Math.abs(mapa.getZoom() - z) < .005 && !mapa.isMoving()", arg=alvo, timeout=15000); d = g.evaluate("([x, y]) => { const r = mapa.getCanvas().getBoundingClientRect(), p = mapa.unproject([x - r.left, y - r.top]); return [p.lng, p.lat]; }", [X, Y]); assert abs(d[0] - ant[0]) + abs(d[1] - ant[1]) < .01, (ant, d)
     print("roda do mouse: um giro, um nível, com o ponto parado")
     # clique no traçado abre o alimentador que está ali; clique fora fecha
-    g.evaluate("t.cena({}, [['n', 5]], false)"); i = c.pareto({})["r"][0]["i"]; g.locator("tbody tr").nth(0).click(); g.wait_for_timeout(3500); g.screenshot(path=FOTOS/"mapa_escolhido.png"); g.keyboard.press("Escape")
+    g.evaluate("t.cena({}, [['n', 5]], false)"); i = c.pareto({})["r"][0]["i"]; g.locator("tbody tr").nth(0).click(); para(); g.wait_for_timeout(1500); g.screenshot(path=FOTOS/"mapa_escolhido.png"); g.keyboard.press("Escape")
     pt = g.evaluate("""async i => { const geo = await (await fetch('geometria.json')).json(), r = mapa.getCanvas().getBoundingClientRect(); for (const g of geo) if (g[0] === i && g[1] === 'T1') for (const l of g[2]) for (const q of l) { const p = mapa.project(q); if (p.x > 380 && p.x < r.width - 80 && p.y > 60 && p.y < r.height - 130) return [p.x + r.left, p.y + r.top]; } }""", i)
     g.mouse.move(*pt); g.wait_for_timeout(1200); assert g.locator(".maplibregl-popup").count() == 1; g.mouse.click(*pt); g.wait_for_timeout(600); assert g.locator("#det h2").inner_text() == c.A[i]["al"], g.locator("#det h2").inner_text(); print("passar o mouse mostra o balão e o clique abre", c.A[i]["al"])
 

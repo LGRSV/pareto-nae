@@ -73,14 +73,15 @@ class Conta:
             leg=(["T1", "T2", "T3"] if cor == "classe" else al("Nos 20% com mais NAE", g["a"]) + al("Até 80% do NAE", g["b"]) + al("Demais", g["c"])) + al("Sem NAE", g["z"]) + al("Fora da lista", len(s.A) - q),
             **(dict(linhas=[[str(z["pos"]), z["al"], f"{s.A[z['i']]['se']}, {s.A[z['i']]['polo']}", num(z["nae"]), pct(z["nae"], p["T"]), pct(z["ac"], p["T"])] for z in p["r"][:q]] or [["Nenhum NAE com esses filtros."]]) if linhas else {}))
 
-    def mapa(s, f, vis, n=10, cor="classe", sel=False):
-        """Cor e brilho de cada trecho: aceso = alimentador na lista e com NAE naquela classe."""
-        p = s.pareto(f); q = s.quantos(p, vis, n); por = {z["i"]: z for z in p["r"][:q] if z["nae"]}; o = []
+    def mapa(s, f, vis, n=10, cor="classe", sel=None):
+        """Cor e brilho de cada trecho (aceso = alimentador na lista e com NAE naquela classe) e a bolinha de cada alimentador."""
+        p = s.pareto(f); q = s.quantos(p, vis, n); por = {z["i"]: z for z in p["r"][:q] if z["nae"]}; o = []; brilho = lambda i: 1 if sel in (None, i) else .35; maior = lambda z: max(("T1", "T2", "T3"), key=lambda k: z[k])
         for i, c in s.G:
             z = por.get(i)
             if not z or not (z[c] or not any(z[k] for k in s.tracos[i])): o.append([COR["z"], 0]); continue
-            o.append([COR[z["g"]] if cor == "pareto" else CLASSE[c if z[c] else max(("T1", "T2", "T3"), key=lambda k: z[k])], .35 if sel else 1])
-        return o
+            o.append([COR[z["g"]] if cor == "pareto" else CLASSE[c if z[c] else maior(z)], brilho(i)])
+        m = p["r"][0]["nae"] if p["r"] else 0
+        return [o, [[COR["z"], 0, 0] if i not in por else [COR[por[i]["g"]] if cor == "pareto" else CLASSE[maior(por[i])], brilho(i), round(3.5 + 5.5 * (por[i]["nae"] / m) ** .5, 2)] for i in range(len(s.A))]]
 
     def sorteia(s, rnd, campos=None):
         """Um filtro que dá para montar na tela: cada campo escolhe entre as opções que ainda têm NAE."""

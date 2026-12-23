@@ -7,7 +7,7 @@ const NOMES = { regional: 'Regional', polo: 'Polo', classe: 'Classe', causa: 'Ca
 const CLASSE = { T1: '#3b82f6', T2: '#22c55e', T3: '#facc15' }, COR = { a: '#f08a5d', b: '#facc15', c: '#c3ccd2', z: '#8b959c' };
 const CIDADES = [['Palmas', -48.33, -10.18], ['Araguaína', -48.21, -7.19], ['Gurupi', -49.07, -11.73], ['Porto Nacional', -48.41, -10.70], ['Paraíso', -48.88, -10.17], ['Guaraí', -48.51, -8.83], ['Dianópolis', -46.82, -11.62], ['Augustinópolis', -47.89, -5.47]];
 const est = { vis: '80', n: 10, cor: 'classe', base: 'sat', sel: null, busca: '' }, F = {};
-let als, linhas, valores, geo, tracos, mapa, pronto = false, quadro = 0;
+let als, linhas, valores, geo, tracos, caixas, mapa, pronto = false, quadro = 0, area = '';
 let p, T, porAl;      // do filtro: o Pareto, os totais e cada alimentador
 let q, L;             // da lista: quantos alimentadores e as somas deles
 const grupo = x => !x.nae ? 'z' : x.em20 ? 'a' : x.em80 ? 'b' : 'c', naLista = () => new Set(p.r.slice(0, q).map(x => x.i));
@@ -17,6 +17,7 @@ function filtra() {
   p = pareto(als, linhas, valores, F); T = soma(p.r); porAl = new Map(p.r.map(x => [x.i, x]));
   if (!porAl.has(est.sel)) est.sel = null;
   mostra();
+  const a = [...F.regional, ...F.polo].join(); if (a !== area) { area = a; enquadra(a ? p.r.map(x => x.i) : als.map((_, i) => i)); }      // regional ou polo: o mapa vai até lá
 }
 function mostra() { q = quantos(p, est.vis, est.n); L = soma(p.r.slice(0, q)); numeros(); faixa(); lista(); curva(); detalhe(); pinta(); filtros(); }
 const logo = () => { quadro ||= requestAnimationFrame(() => { quadro = 0; mostra(); }); };
@@ -84,7 +85,7 @@ function abrePop(c) {
 // ---------------------------------------------------------------- mapa
 const trecho = ([i, c, l], id) => ({ type: 'Feature', id, properties: { i, c }, geometry: { type: 'MultiLineString', coordinates: l } });
 const solta = (fonte, i) => { if (solta[fonte] !== i) { solta[fonte] = i; mapa.getSource(fonte).setData({ type: 'FeatureCollection', features: i === null ? [] : geo.filter(g => g[0] === i).map(trecho) }); } };
-const aceso = [];
+const aceso = [], bolas = [];
 function pinta() {
   for (const k of ['cor', 'base']) for (const b of $('#' + k).children) b.setAttribute('aria-pressed', b.value === est[k]);
   const g = { a: 0, b: 0, c: 0, z: 0 }; for (const x of p.r.slice(0, q)) g[grupo(x)]++;
@@ -92,23 +93,31 @@ function pinta() {
     .filter(l => l[2] !== 0).map(([k, t, n]) => `<span><i style="background:${k}"></i>${t}${n ? ` <b>${N0(n)} AL</b>` : ''}</span>`).join('');
   if (!pronto) return;
   // aceso = alimentador na lista e com NAE naquela classe; muda só a cor do trecho, sem refazer o mapa
-  const brilho = est.sel === null ? 1 : .35;
+  const brilho = i => est.sel === null || est.sel === i ? 1 : .35, maior = x => ['T1', 'T2', 'T3'].sort((a, b) => x[b] - x[a])[0];
   geo.forEach(([i, c], id) => {
     const x = porAl.get(i), on = x && x.pos <= q && x.nae && (x[c] || !tracos[i].some(k => x[k]));
-    const cor = !on ? '' : est.cor === 'pareto' ? COR[grupo(x)] : CLASSE[x[c] ? c : ['T1', 'T2', 'T3'].sort((a, b) => x[b] - x[a])[0]], op = on ? brilho : 0;
+    const cor = !on ? '' : est.cor === 'pareto' ? COR[grupo(x)] : CLASSE[x[c] ? c : maior(x)], op = on ? brilho(i) : 0;
     if (aceso[id] !== cor + op) { aceso[id] = cor + op; mapa.setFeatureState({ source: 'al', id }, { cor: cor || COR.z, op }); }
+  });
+  // bolinha do alimentador que é pequeno demais para o zoom: cor da classe com mais NAE, tamanho pelo NAE
+  als.forEach((_, i) => {
+    const x = porAl.get(i), on = x && x.pos <= q && x.nae, cor = !on ? '' : est.cor === 'pareto' ? COR[grupo(x)] : CLASSE[maior(x)], op = on ? brilho(i) : 0, r = on ? +(3.5 + 5.5 * Math.sqrt(x.nae / p.r[0].nae)).toFixed(2) : 0;
+    if (bolas[i] !== cor + op + r) { bolas[i] = cor + op + r; mapa.setFeatureState({ source: 'pt', id: i }, { cor: cor || COR.z, op, r }); }
   });
   solta('um-sel', est.sel);
   for (const b of ['sat', 'rua']) mapa.setLayoutProperty(b, 'visibility', est.base === b ? 'visible' : 'none');
   mapa.setLayoutProperty('uf-f', 'visibility', est.base === 'nada' ? 'visible' : 'none');
 }
+function enquadra(ids) {
+  if (!pronto || !ids.length) return;
+  const b = ids.map(i => caixas[i]), largo = innerWidth > 820;
+  mapa.fitBounds([[Math.min(...b.map(b => b[0])), Math.min(...b.map(b => b[1]))], [Math.max(...b.map(b => b[2])), Math.max(...b.map(b => b[3]))]],
+    { padding: largo ? { left: est.sel === null ? 24 : 350, right: 40, top: 24, bottom: 70 } : 30, maxZoom: 13, duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 800 });
+}
 function escolhe(i, voa) {
   est.sel = i; mostra(); if (i === null) return;
   const largo = innerWidth > 820;
-  if (voa && pronto) {
-    let a = 180, b = 90, c = -180, d = -90; for (const g of geo) if (g[0] === i) for (const l of g[2]) for (const [x, y] of l) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); d = Math.max(d, y); }
-    mapa.fitBounds([[a, b], [c, d]], { padding: largo ? { left: 350, right: 40, top: 40, bottom: 80 } : 40, maxZoom: 13, duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 800 });
-  }
+  if (voa) enquadra([i]);
   if (voa && !largo) $('main').scrollIntoView();
   if (!voa && largo) $('tr.sel')?.scrollIntoView({ block: 'center' });
 }
@@ -127,7 +136,9 @@ function montaMapa(contorno, ses) {
     const fonte = (id, features, mais) => mapa.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features }, ...mais });
     const ponto = (t, x, y) => ({ type: 'Feature', properties: { t }, geometry: { type: 'Point', coordinates: [x, y] } });
     fonte('uf', [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[...contorno, contorno[0]]] } }]);
-    fonte('al', geo.map(trecho), { maxzoom: 12 }); fonte('um-sel', []); fonte('um-hov', []); solta['um-sel'] = solta['um-hov'] = null;
+    fonte('al', geo.map(trecho), { maxzoom: 12 }); fonte('um-sel', []); fonte('um-hov', []);
+    // z = zoom em que o alimentador passa de 24 pontos de tela e a bolinha dá lugar ao traçado
+    fonte('pt', caixas.map((b, i) => ({ type: 'Feature', id: i, properties: { i, z: Math.log2(24 * 360 / 512 / Math.max(1e-4, Math.hypot(b[2] - b[0], b[3] - b[1]))) }, geometry: { type: 'Point', coordinates: [b[4], b[5]] } })), { maxzoom: 12 }); solta['um-sel'] = solta['um-hov'] = null;
     fonte('se', ses.map(s => ponto(...s))); fonte('cid', CIDADES.map(c => ponto(...c)));
     for (const [t, tam] of [...ses.map(s => [s[0], 13]), ...CIDADES.map(c => [c[0], 16])]) {
       const c = document.createElement('canvas'), x = c.getContext('2d'), letra = `600 ${tam * 2}px "IBM Plex Sans",sans-serif`; x.font = letra;
@@ -139,13 +150,14 @@ function montaMapa(contorno, ses) {
       linha('fora', COR.z, esp([.9, 1.4, 2.6, 5], [.7, 1.2, 2.4, 5], [.5, 1, 2.2, 5]), { 'line-opacity': ['case', ['>', op, 0], 0, .45] }),
       linha('borda', '#0b0e10', esp([2.6, 4.7, 7.6, 13], [2, 4, 7, 12], [1.4, 2.6, 5, 10]), { 'line-opacity': op }), linha('al', ['to-color', ['feature-state', 'cor'], COR.z], esp(T1, T2, T3), { 'line-opacity': op }),
       linha('sel-borda', '#fff', esp(T1, T2, T3, 3), {}, 'um-sel'), linha('sel', corClasse, esp(T1, T2, T3, .6), {}, 'um-sel'), linha('hov', COR.a, esp(T1, T2, T3, 1.5), {}, 'um-hov'),
+      { id: 'pt', type: 'circle', source: 'pt', filter: ['<', ['zoom'], ['get', 'z']], paint: { 'circle-radius': ['number', ['feature-state', 'r'], 0], 'circle-color': ['to-color', ['feature-state', 'cor'], COR.z], 'circle-opacity': op, 'circle-stroke-color': '#0b0e10', 'circle-stroke-width': 1.5, 'circle-stroke-opacity': op } },
       { id: 'se', type: 'circle', source: 'se', minzoom: 7, paint: { 'circle-radius': 4, 'circle-color': '#fff', 'circle-stroke-color': '#0b0e10', 'circle-stroke-width': 2 } },
-      { id: 'cid', type: 'symbol', source: 'cid', maxzoom: 9, layout: { 'icon-image': ['get', 't'], 'icon-padding': 4 } },
+      { id: 'cid', type: 'symbol', source: 'cid', maxzoom: 9, layout: { 'icon-image': ['get', 't'], 'icon-padding': 4, 'icon-anchor': 'bottom', 'icon-offset': [0, -9] } },
       { id: 'se-t', type: 'symbol', source: 'se', minzoom: 8, layout: { 'icon-image': ['get', 't'], 'icon-anchor': 'top', 'icon-offset': [0, 5] } }].forEach(l => mapa.addLayer(l));
     pronto = true; $('#aviso').hidden = true; pinta();
   });
   const balao = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 12 });
-  const acha = pt => pronto ? mapa.queryRenderedFeatures([[pt.x - 5, pt.y - 5], [pt.x + 5, pt.y + 5]], { layers: ['al'] }).map(f => porAl.get(f.properties.i)).filter(Boolean).sort((a, b) => a.pos - b.pos)[0] : null;
+  const acha = pt => pronto ? mapa.queryRenderedFeatures([[pt.x - 5, pt.y - 5], [pt.x + 5, pt.y + 5]], { layers: ['al', 'pt'] }).map(f => porAl.get(f.properties.i)).filter(Boolean).sort((a, b) => a.pos - b.pos)[0] : null;
   let ev = null;
   mapa.on('mousemove', e => {
     if (ev) { ev = e; return; } ev = e;
@@ -173,7 +185,9 @@ function montaMapa(contorno, ses) {
 async function inicia() {
   const nomes = ['alimentadores', 'nae', 'valores', 'geometria', 'contorno', 'subestacoes']; let feitos = 0, contorno, ses;
   [als, linhas, valores, geo, contorno, ses] = await Promise.all(nomes.map(async n => { const r = await fetch(`${n}.json?${V}`); if (!r.ok) throw Error(n); const d = await r.json(); $('#aviso').textContent = `Carregando o mapa… ${++feitos} de ${nomes.length}`; return d; }));
-  tracos = als.map(() => []); for (const g of geo) tracos[g[0]].push(g[1]);
+  tracos = als.map(() => []); caixas = als.map(() => [180, 90, -180, -90, 0, 0, 0]);      // caixa e centro de cada alimentador
+  for (const [i, c, l] of geo) { tracos[i].push(c); const b = caixas[i]; for (const q of l) for (const [x, y] of q) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); b[4] += x; b[5] += y; b[6]++; } }
+  for (const b of caixas) { b[4] /= b[6]; b[5] /= b[6]; }
   for (const c in NOMES) F[c] = new Set();
   $('#filtros').innerHTML = Object.keys(NOMES).map(c => `<div class="f"><button id="f-${c}" aria-expanded="false"></button></div>`).join('') + '<button id="limpar">Limpar filtros</button>';
   for (const c in NOMES) $('#f-' + c).onclick = () => abrePop(c);
