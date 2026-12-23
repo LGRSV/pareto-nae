@@ -56,7 +56,7 @@ function lista() {
     `<tr><td colspan="6" class="vazio">${b ? 'Nenhum alimentador encontrado.' : 'Nenhum NAE com esses filtros.'}</td></tr>`;
 }
 function curva() {
-  const s = $('#curva'), w = s.clientWidth, h = 130, b = 106, t = 25, n = p.N, m = p.r[0]?.nae || 1, X = j => j * w / n, Y = v => b - (b - t) * v;
+  const s = $('#curva'), w = s.clientWidth, h = s.clientHeight || 130, b = h - 24, t = Math.min(25, h * .2), n = p.N, m = p.r[0]?.nae || 1, X = j => j * w / n, Y = v => b - (b - t) * v;
   if (!n || !w) { s.innerHTML = ''; return; }
   const marca = (k, cor) => { const x = X(k), fim = x > w - 70; return `<line x1="${x}" x2="${x}" y1="${t - 4}" y2="${b}" stroke="${cor}" stroke-dasharray="3 3"/><text x="${fim ? x - 5 : x + 5}" y="${h - 6}" text-anchor="${fim ? 'end' : 'start'}">${k} AL</text>`; };
   const coluna = (j, de, ate, cor) => `<rect x="${X(j).toFixed(2)}" y="${Y(ate / m).toFixed(1)}" width="${Math.max(w / n - .2, .6).toFixed(2)}" height="${((ate - de) / m * (b - t)).toFixed(1)}" fill="${cor}" opacity="${j < q ? 1 : .3}"/>`;
@@ -203,7 +203,7 @@ function abrePop(c) {
     o.map(([v, n]) => `<label><input type="checkbox" value="${esc(v)}" ${F[c].has(v) ? 'checked' : ''}><span>${esc(v)}</span><span>${N0(n[0])}</span><span>${N0(n[1])}</span></label>`).join('') + '</div>';
   d.oninput = e => {
     if (e.target.type === 'search') { const t = limpo(e.target.value); d.querySelectorAll('label').forEach(l => l.hidden = !limpo(l.children[1].textContent).includes(t)); return; }
-    F[c][e.target.checked ? 'add' : 'delete'](e.target.value); filtra(); $('#lista').scrollTop = 0;
+    F[c][e.target.checked ? 'add' : 'delete'](e.target.value); filtra(); $('aside').scrollTop = 0;
   };
   b.after(d); b.setAttribute('aria-expanded', 'true');
   const sobra = d.getBoundingClientRect().right - document.documentElement.clientWidth + 16; if (sobra > 0) d.style.left = -sobra + 'px';
@@ -345,7 +345,7 @@ async function inicia() {
   $('#limpar').onclick = () => { for (const c in F) F[c].clear(); fechaPop(); filtra(); };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.f')) fechaPop(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('.pop')) fechaPop(); else if (est.sel !== null) escolhe(null); } });
-  $('#seg').onclick = e => { const b = e.target.closest('button'); if (b) { est.vis = b.value; mostra(); $('#lista').scrollTop = 0; } };
+  $('#seg').onclick = e => { const b = e.target.closest('button'); if (b) { est.vis = b.value; mostra(); $('aside').scrollTop = 0; } };
   for (const k of ['cor', 'base']) $('#' + k).onclick = e => { const b = e.target.closest('button'); if (b) { est[k] = b.value; mostra(); if (k === 'cor' && innerWidth > 820) $('#lista tr.sel')?.scrollIntoView({ block: 'center' }); } };
   $('#faixa').oninput = $('#qtd').oninput = e => { const n = Math.round(+e.target.value); if (n >= 1) { est.vis = 'n'; est.n = n; logo(); } };
   $('#tela').onclick = e => { const b = e.target.closest('button'); if (b) trocaTela(b.value); };
