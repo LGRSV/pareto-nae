@@ -4,18 +4,19 @@ import io, json, random, sys, time
 from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
-from conta import Conta, TODOS, CAMPOS, CLASSE, COR, num, pct, dec
+from conta import Conta, TODOS, CAMPOS, CLASSE, COR, num, pct, dec, sem_acento
 URL, PARTE = sys.argv[1], sys.argv[2]; RAIZ = Path(__file__).resolve().parent.parent; FOTOS = RAIZ/"fotos"; FOTOS.mkdir(exist_ok=True)
 c = Conta(RAIZ/"homolog"); rnd = random.Random(PARTE); feitos = 0; t0 = time.time()
 JS = """window.t = {
- q: s => [...document.querySelectorAll(s)], quadro: () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))),
+ id: i => document.getElementById(i), q: s => [...document.querySelectorAll(s)], quadro: () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))),
  le(linhas = true) { const x = e => e.textContent; return {
    cards: this.q('#cards div').map(d => [...d.children].map(x)), seg: this.q('#seg button').map(b => [b.value, x(b.lastChild), b.getAttribute('aria-pressed') === 'true']),
-   faixa: [faixa.value, faixa.max, qtd.value, x(de), x(fpct), faixa.disabled], filtros: this.q('.f>button').map(x), leg: this.q('#leg span').map(x),
+   faixa: [t.id('faixa').value, t.id('faixa').max, t.id('qtd').value, x(t.id('de')), x(t.id('fpct')), t.id('faixa').disabled], filtros: this.q('.f>button').map(x), leg: this.q('#leg span').map(x),
    ...(linhas ? { linhas: this.q('tbody tr').map(r => r.cells.length < 5 ? [x(r)] : [x(r.cells[0]), x(r.cells[1].children[0]), x(r.cells[1].children[1]), x(r.cells[2]), x(r.cells[3]), x(r.cells[4])]) } : {}) } },
+ poe: n => { const f = t.id('faixa'); f.value = n; f.dispatchEvent(new Event('input', { bubbles: true })); },
  pop: () => t.q('.pop label').map(l => [l.children[1].textContent, l.children[2].textContent, l.children[3].textContent, l.firstChild.checked]),
  filtro(c, vs) { document.querySelector('#f-' + c).click(); const falta = new Set(vs); for (const v of vs) { const i = t.q('.pop input[type=checkbox]').find(i => i.value === v); if (i) { i.click(); falta.delete(v); } } const o = t.pop(); document.querySelector('#f-' + c).click(); return [[...falta], o]; },
- async vista(v, n) { if (v === 'n') { faixa.value = n; faixa.dispatchEvent(new Event('input', { bubbles: true })); await t.quadro(); } else t.q('#seg button').find(b => b.value === v).click(); },
+ async vista(v, n) { if (v === 'n') { t.poe(n); await t.quadro(); } else t.q('#seg button').find(b => b.value === v).click(); },
  async cena(f, vistas, linhas) { const l = document.querySelector('#limpar'); if (!l.disabled) l.click(); const pops = []; for (const c in f) { const [falta, o] = t.filtro(c, f[c]); if (falta.length) return { falta: [c, falta] }; pops.push(o); }
    const r = []; for (const [v, n] of vistas) { await t.vista(v, n); r.push(t.le(linhas)); } return { r, pops }; },
  mapa: n => Array.from({ length: n }, (_, id) => { const s = mapa.getFeatureState({ source: 'al', id }); return [s.cor, s.op]; })
@@ -51,7 +52,7 @@ def faixa(g, parte):
         g.evaluate("() => { requestAnimationFrame(() => { window.t1 = performance.now(); }); }"); g.mouse.move(b["x"] + 10 + w * k / 40, y); r = g.evaluate("async () => { await t.quadro(); return t.le(false); }"); n = int(r["faixa"][0]); vistos.add(n)
         igual(r, c.tela(f, "n", n, linhas=False), ("arrastando", n)); mapa_igual(g, f, "n", n)
     g.mouse.up(); assert len(vistos) > 30, vistos; print("arrastou com o mouse:", len(vistos), "posições, números e mapa certos em cada uma")
-    ms = g.evaluate("""async () => { const m = []; for (let n = 5; n <= 325; n += 20) { faixa.value = n; let a, b; const fim = new Promise(r => { requestAnimationFrame(() => { a = performance.now(); }); faixa.dispatchEvent(new Event('input', { bubbles: true })); requestAnimationFrame(() => { b = performance.now(); r(); }); }); await fim; m.push(b - a); } return m.sort((x, y) => x - y); }""")
+    ms = g.evaluate("""async () => { const m = []; for (let n = 5; n <= 325; n += 20) { let a, b; const fim = new Promise(r => { requestAnimationFrame(() => { a = performance.now(); }); t.poe(n); requestAnimationFrame(() => { b = performance.now(); r(); }); }); await fim; m.push(b - a); } return m.sort((x, y) => x - y); }""")
     print(f"tempo para refazer a tela a cada passo: metade abaixo de {ms[len(ms) // 2]:.0f} ms, pior {ms[-1]:.0f} ms | pedaços do mapa refeitos: {g.evaluate('refeitos')}"); assert ms[len(ms) // 2] < 120, ms; assert g.evaluate("refeitos") == 0
 def combinados(g, parte):
     """Filtros misturados ao acaso, com qualquer visualização; confere também os números dentro dos filtros."""
@@ -78,11 +79,11 @@ def sequencias(g):
         g.click("#f-" + k); f[k] = []
         for v in [z[0] for z in c.opcoes(f, k, ())][:3]:
             g.locator(".pop label", has=g.locator(f'input[value="{v}"]')).click(); f[k].append(v); p = c.pareto(f); nl = [z["i"] for z in p["r"][:c.quantos(p, "n", 40)]]; assert g.evaluate("t.pop()") == c.opcoes(f, k, nl), (k, v)
-            ve({a: sorted(b, key=[z[0] for z in c.opcoes({}, a, ())].index) if len(b) == 1 else b for a, b in f.items()}, "n", 40)
+            ve(f, "n", 40)
         if k != "recorte": g.locator(".pop label", has=g.locator(f'input[value="{f[k][-1]}"]')).click(); f[k].pop()
         g.keyboard.press("Escape"); assert not g.locator(".pop").count()
     g.click("#limpar"); ve({}, "n", 40); diz("filtro aberto: números de dentro mudam a cada marca")
-    g.click("#f-subcausa"); g.fill("#q-subcausa", "conexao"); vis = g.locator(".pop label:visible").count(); assert vis == sum("CONEX" in v for v in c.V["subcausa"]), vis; g.keyboard.press("Escape"); diz("busca no filtro sem acento")
+    g.click("#f-subcausa"); g.fill("#q-subcausa", "conexao"); vis = g.locator(".pop label:visible").count(); assert vis == sum("conexao" in sem_acento(v) for v in c.V["subcausa"]), vis; g.keyboard.press("Escape"); diz("busca no filtro sem acento")
     # alimentador escolhido: o quadro dele acompanha filtro e faixa
     def ficha(f, i):
         p = c.pareto(f); z = next(z for z in p["r"] if z["i"] == i); quer = [f"{z['pos']}º de {p['N']}", num(z["nae"]), pct(z["nae"], p["T"]), pct(z["ac"], p["T"]), dec(z["dec"]), dec(z["fec"])]; tem = g.locator("#det dd").all_inner_texts(); assert tem == quer, (f, tem, quer)
@@ -134,10 +135,10 @@ def telas(g):
         g.click("#f-subcausa"); k = g.evaluate("(() => { const r = document.querySelector('.pop').getBoundingClientRect(); return [r.left, r.right - innerWidth]; })()"); assert k[0] >= 0 and k[1] <= 0, (w, k); w in (1184, 390) and g.screenshot(path=FOTOS/f"tela_{w}_filtro.png"); g.keyboard.press("Escape"); g.keyboard.press("Escape"); global feitos; feitos += 1
 
 with sync_playwright() as pw:
-    b = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]); leve = PARTE.startswith(("opcoes", "combinados", "sequencias")); g = b.new_page(viewport=dict(width=1200, height=560) if leve else dict(width=1600, height=760)); erros = []
+    b = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]); leve = PARTE.startswith(("opcoes", "combinados", "sequencias", "faixa")); g = b.new_page(viewport=dict(width=1200, height=560) if leve else dict(width=1600, height=760)); erros = []
     g.on("console", lambda m: m.type == "error" and erros.append(m.text)); g.on("pageerror", lambda e: erros.append(str(e))); g.set_default_timeout(20000)
-    if leve or PARTE.startswith("faixa"): v = io.BytesIO(); Image.new("RGBA", (1, 1)).save(v, "PNG"); g.route("https://server.arcgisonline.com/**", lambda r: r.fulfill(status=200, content_type="image/png", body=v.getvalue(), headers={"Access-Control-Allow-Origin": "*"}))      # número não precisa de satélite
-    g.goto(URL); g.wait_for_selector("#aviso", state="hidden", timeout=60000); g.evaluate(JS)
+    if leve: v = io.BytesIO(); Image.new("RGBA", (1, 1)).save(v, "PNG"); g.route("https://server.arcgisonline.com/**", lambda r: r.fulfill(status=200, content_type="image/png", body=v.getvalue(), headers={"Access-Control-Allow-Origin": "*"}))      # número não precisa de satélite
+    g.goto(URL); g.wait_for_selector("#aviso", state="hidden", timeout=60000); g.evaluate(JS); leve and g.click('#base [value="nada"]')
     try: {"opcoes": opcoes, "faixa": faixa, "combinados": combinados}[PARTE[:-1]](g, int(PARTE[-1]) - 1) if PARTE[-1].isdigit() else dict(sequencias=sequencias, mapa=mapa_, telas=telas)[PARTE](g)
     except Exception: g.screenshot(path=FOTOS/f"erro_{PARTE}.png"); print("erros do navegador:", erros[:5]); raise
     assert not erros, erros[:5]; print(f"{PARTE}: {feitos} conferências certas, {time.time() - t0:.0f} s"); b.close()
