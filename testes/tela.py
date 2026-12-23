@@ -180,12 +180,12 @@ def segundo(g, parte):
         print("segundo Pareto: números e tabelas certos em 20 cenários e nas três visualizações dele")
     else:
         g.evaluate("t.cena({}, [['todos', 0]], false, [0, 83, false])"); G = confere({}, ("todos", 0), (0, 83, False)); g.click('#seg2 [value="todos"]'); g.locator("#segundo .mais").nth(1).click(); confere({}, ("todos", 0), (0, 83, False), "todos", mais=(150, 450)); print("ver mais ok")
-        g.evaluate("t.cena({}, [['80', 0]], false)"); i = c.pareto({})["r"][3]["i"]; g.click('#tela [value="mapa"]'); g.locator("#lista tbody tr").nth(3).click(); g.click('#tela [value="segundo"]'); confere({}, ("80", 0), HOJE, sel=i); g.keyboard.press("Escape"); confere({}, ("80", 0), HOJE); print("segundo Pareto de um alimentador ok")
+        g.evaluate("t.cena({}, [['80', 0]], false)"); i = c.pareto({})["r"][3]["i"]; g.click('#tela [value="mapa"]'); g.locator("#lista tbody tr").nth(3).click(); g.click('#tela [value="segundo"]'); g.click('#seg2 [value="80"]'); confere({}, ("80", 0), HOJE, sel=i); g.keyboard.press("Escape"); confere({}, ("80", 0), HOJE); print("segundo Pareto de um alimentador ok")
         G = c.segundo({}, [z["i"] for z in c.pareto({})["r"][:c.pareto({})["b"]]])
         for j, k in ((0, 0), (1, 0), (1, 7)):
             z = G[j]["r"][k]; g.locator("#segundo article").nth(j).locator("tbody tr").nth(k).click(); g.wait_for_selector(".maplibregl-popup", timeout=20000); g.wait_for_function("() => !mapa.isMoving()", timeout=20000); txt = g.inner_text(".maplibregl-popup")
             assert g.evaluate("document.querySelector('main').className") == "mapa" and f"Trecho {z['nome']} de {z['al']}" in txt and f"{num(z['nae'])} NAE" in txt and f"{num(z['pos'])}º de {num(G[j]['N'])} trechos" in txt, txt
-            n = g.evaluate("mapa.getSource('um-tre')._data.features.length"); assert n == 1 and g.locator("#det h2").inner_text() == z["al"]; g.screenshot(path=FOTOS/f"trecho_{j}_{k}.png"); g.click('#tela [value="segundo"]')
+            n = g.evaluate("mapa.getSource('um-tre')._data.features.length"); assert n == 1 and g.locator("#det h2").inner_text() == z["al"]; g.screenshot(path=FOTOS/f"trecho_{j}_{k}.png"); g.click('#tela [value="segundo"]'); g.keyboard.press("Escape"); confere({}, ("80", 0), HOJE)
         print("clicar no trecho mostra no mapa ok")
 
 def cheia(g):

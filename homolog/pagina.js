@@ -23,6 +23,7 @@ function filtra() {
   const a = [...F.regional, ...F.polo].join(); if (a !== area) { area = a; enquadra(a ? p.r.map(x => x.i) : als.map((_, i) => i)); }      // regional ou polo: o mapa vai até lá
 }
 function recorta() {
+  est.mais = [150, 150];      // "Ver mais" do 2º Pareto volta ao começo quando a lista muda
   p = pareto(als, valores, F, cub, est.de, est.ate); T = soma(p.r); porAl = new Map(p.r.map(x => [x.i, x]));
   if (!porAl.has(est.sel)) est.sel = null;
   mostra();
@@ -241,7 +242,7 @@ function enquadra(ids) {
     { padding: margem(), maxZoom: 13, duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 800 });
 }
 function escolhe(i, voa) {
-  soltaTrecho(); est.sel = i; mostra(); if (i === null) return;
+  soltaTrecho(); est.sel = i; est.mais = [150, 150]; mostra(); if (i === null) return;
   const largo = innerWidth > 820;
   if (voa) enquadra([i]);
   if (voa && !largo) $('main').scrollIntoView();
