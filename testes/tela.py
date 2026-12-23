@@ -186,7 +186,8 @@ def segundo(g, parte):
             z = G[j]["r"][k]; g.locator("#segundo article").nth(j).locator("tbody tr").nth(k).click(); g.wait_for_selector(".maplibregl-popup", timeout=20000); g.wait_for_function("() => !mapa.isMoving()", timeout=20000); txt = g.inner_text(".maplibregl-popup")
             assert g.evaluate("document.querySelector('main').className") == "mapa" and f"Trecho {z['nome']} de {z['al']}" in txt and f"{num(z['nae'])} NAE" in txt and f"{num(z['pos'])}º de {num(G[j]['N'])} trechos" in txt, txt
             n = g.evaluate("async () => (await mapa.getSource('um-tre').getData()).features.length"); assert n == 1 and g.locator("#det h2").inner_text() == z["al"]; g.screenshot(path=FOTOS/f"trecho_{j}_{k}.png")
-            if k == 7: g.click('#anos [value="5"]'); assert g.locator(".maplibregl-popup").count() == 0 and g.evaluate("async () => (await mapa.getSource('um-tre').getData()).features.length") == 0, "a ficha do trecho não fechou ao trocar o ano"; g.click('#anos [value="6"]'); g.click('#tela [value="segundo"]'); g.keyboard.press("Escape"); confere({}, ("80", 0), HOJE)
+            if k == 7: g.click('#anos [value="5"]'); assert g.locator(".maplibregl-popup").count() == 0 and g.evaluate("async () => (await mapa.getSource('um-tre').getData()).features.length") == 0, "a ficha do trecho não fechou ao trocar o ano"; g.click('#anos [value="6"]');
+            g.click('#tela [value="segundo"]'); g.keyboard.press("Escape"); confere({}, ("80", 0), HOJE)
         print("clicar no trecho mostra no mapa ok")
 
 def cheia(g):
