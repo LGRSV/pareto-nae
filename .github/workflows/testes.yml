@@ -1,0 +1,36 @@
+name: Testes na nuvem
+on:
+  push:
+    paths: ['homolog/**', 'testes/**', '.github/workflows/testes.yml']
+  workflow_dispatch:
+    inputs:
+      endereco: { description: 'Endereço a testar', default: 'https://lgrsv.github.io/pareto-nae/' }
+concurrency: { group: testes-${{ inputs.endereco || 'homolog' }}, cancel-in-progress: true }
+permissions: { contents: read }
+env:
+  URL: ${{ inputs.endereco || 'https://lgrsv.github.io/pareto-nae/homolog/' }}
+jobs:
+  conta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q numpy && python testes/motor.py homolog
+      - name: Espera o site mostrar esta versão
+        run: |
+          v=$(grep -o 'pagina.js?v=[0-9a-f]*' homolog/index.html)
+          for i in $(seq 60); do curl -s "$URL?x=$RANDOM" | grep -q "$v" && echo "no ar: $v" && exit 0; sleep 5; done; echo "o site não mostrou $v"; exit 1
+  tela:
+    needs: conta
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: { parte: [opcoes1, opcoes2, opcoes3, faixa1, faixa2, combinados1, combinados2, sequencias, mapa, telas] }
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q numpy pillow playwright && playwright install --with-deps --only-shell chromium > /dev/null
+      - run: python -u testes/tela.py "$URL" ${{ matrix.parte }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'fotos-${{ matrix.parte }}', path: fotos, if-no-files-found: ignore, retention-days: 5 }
